@@ -1,0 +1,788 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  Activity,
+  AlertTriangle,
+  BookOpen,
+  CheckCircle2,
+  Code2,
+  FolderKanban,
+  LayoutDashboard,
+  Lock,
+  LogOut,
+  Play,
+  Send,
+} from 'lucide-react'
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { apiRequest } from '../api/client'
+import { useAuth } from '../context/AuthContext'
+import {
+  EmptyStateCard,
+  formatDate,
+  formatDateTime,
+  formatHours,
+  Modal,
+  RoleBadge,
+  SprintFlowLogo,
+  StatusBadge,
+  Toast,
+} from '../components/UiPrimitives'
+
+const COLUMNS = [
+  { key: 'TODO', label: 'To Do', dot: 'bg-slate-400' },
+  { key: 'IN_PROGRESS', label: 'In Progress', dot: 'bg-sky-400' },
+  { key: 'DONE', label: 'Done', dot: 'bg-emerald-400' },
+]
+
+export default function DeveloperDashboard() {
+  const { user, logout } = useAuth()
+  const [tab, setTab] = useState('overview') // 'overview' | 'board' | 'scope' | 'standup'
+  const [selectedProjectId, setSelectedProjectId] = useState(null)
+  const [overview, setOverview] = useState(null)
+  const [tasks, setTasks] = useState([])
+  const [scopeData, setScopeData] = useState(null)
+  const [digest, setDigest] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [toast, setToast] = useState(null)
+
+  // Board filters
+  const [onlyMine, setOnlyMine] = useState(true)
+  const [roleFilter, setRoleFilter] = useState('ALL')
+  const [priorityFilter, setPriorityFilter] = useState('ALL')
+
+  // Task detail modal
+  const [detailTask, setDetailTask] = useState(null)
+  const [devNotesDraft, setDevNotesDraft] = useState('')
+  const [pctDraft, setPctDraft] = useState(0)
+  const [savingTask, setSavingTask] = useState(false)
+
+  // Standup submission
+  const [standupForm, setStandupForm] = useState({ note: '', blockers: '' })
+  const [postingStandup, setPostingStandup] = useState(false)
+
+  const showToast = useCallback((message, type = 'success') => {
+    setToast({ message, type })
+  }, [])
+
+  const loadWorkspace = useCallback(
+    async (projectIdOverride) => {
+      try {
+        const pid = projectIdOverride ?? selectedProjectId
+        const qs = pid ? `?project_id=${pid}` : ''
+        const ov = await apiRequest(`/dev/overview${qs}`)
+        setOverview(ov)
+        const activeId = ov?.project?.id || null
+        if (activeId && activeId !== selectedProjectId) {
+          setSelectedProjectId(activeId)
+        }
+        if (activeId) {
+          const [taskRows, scope, dig] = await Promise.all([
+            apiRequest(`/dev/projects/${activeId}/tasks`),
+            apiRequest(`/projects/${activeId}/scope`),
+            apiRequest(`/projects/${activeId}/standup-digest`),
+          ])
+          setTasks(taskRows)
+          setScopeData(scope)
+          setDigest(dig)
+        } else {
+          setTasks([])
+          setScopeData(null)
+          setDigest(null)
+        }
+      } catch (err) {
+        showToast(err.message || 'Could not load developer workspace', 'error')
+      } finally {
+        setLoading(false)
+      }
+    },
+    [selectedProjectId, showToast]
+  )
+
+  useEffect(() => {
+    loadWorkspace()
+  }, [selectedProjectId])
+
+  async function patchDevTask(taskId, body, successMsg) {
+    setSavingTask(true)
+    try {
+      const updated = await apiRequest(`/dev/tasks/${taskId}`, {
+        method: 'PATCH',
+        body,
+      })
+      if (successMsg) showToast(successMsg)
+      if (detailTask && detailTask.id === taskId) {
+        setDetailTask(updated)
+        setPctDraft(updated.completion_pct)
+        setDevNotesDraft(updated.dev_notes || '')
+      }
+      await loadWorkspace()
+    } catch (err) {
+      showToast(err.message, 'error')
+    } finally {
+      setSavingTask(false)
+    }
+  }
+
+  function openTaskDetail(t) {
+    setDetailTask(t)
+    setDevNotesDraft(t.dev_notes || '')
+    setPctDraft(t.completion_pct || 0)
+  }
+
+  async function handleStandupSubmit(e) {
+    e.preventDefault()
+    if (!overview?.project?.id) return
+    setPostingStandup(true)
+    try {
+      await apiRequest(`/dev/projects/${overview.project.id}/standup-notes`, {
+        method: 'POST',
+        body: {
+          note: standupForm.note.trim(),
+          blockers: standupForm.blockers.trim() || null,
+        },
+      })
+      showToast('Standup update logged for your team and PM.')
+      setStandupForm({ note: '', blockers: '' })
+      await loadWorkspace()
+    } catch (err) {
+      showToast(err.message, 'error')
+    } finally {
+      setPostingStandup(false)
+    }
+  }
+
+  const visibleTasks = useMemo(() => {
+    return tasks.filter((t) => {
+      if (onlyMine && t.assigned_dev_id !== user?.id) return false
+      if (roleFilter !== 'ALL' && t.role_tag !== roleFilter) return false
+      if (priorityFilter !== 'ALL' && t.priority !== priorityFilter) return false
+      return true
+    })
+  }, [tasks, onlyMine, roleFilter, priorityFilter, user?.id])
+
+  const activeProject = overview?.project
+  const org = overview?.organization || user?.organization
+
+  const navItems = [
+    { id: 'overview', label: 'My Overview', icon: LayoutDashboard },
+    { id: 'board', label: 'Sprint Board', icon: FolderKanban, badge: overview?.kpis?.assigned_count || 0, disabled: !activeProject },
+    { id: 'scope', label: 'Scope & Specs', icon: BookOpen, disabled: !activeProject },
+    { id: 'standup', label: 'Standup Digest', icon: Activity, disabled: !activeProject },
+  ]
+
+  return (
+    <div className="min-h-screen flex flex-col lg:flex-row">
+      {/* Sidebar */}
+      <aside className="lg:w-72 shrink-0 bg-[#10122A] border-b lg:border-b-0 lg:border-r border-[#25284D] p-5 flex flex-col justify-between">
+        <div className="space-y-6">
+          <SprintFlowLogo />
+
+          <div className="rounded-2xl bg-[#171936] border border-[#262952] p-3.5 space-y-2">
+            <p className="text-xs font-bold text-white truncate">{org?.name || 'Engineering Team'}</p>
+            <RoleBadge role="DEVELOPER" specialty={overview?.specialty || user?.specialty} />
+            {org?.org_code && (
+              <p className="text-[11px] text-slate-400">
+                Workspace: <span className="font-mono text-sky-300">{org.org_code}</span>
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              Active Project
+            </label>
+            <select
+              value={activeProject?.id || ''}
+              onChange={(e) => setSelectedProjectId(Number(e.target.value))}
+              disabled={!overview?.projects?.length}
+              className="sf-input py-2 text-xs font-medium"
+            >
+              {overview?.projects?.length ? (
+                overview.projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))
+              ) : (
+                <option value="">No active projects</option>
+              )}
+            </select>
+          </div>
+
+          <nav className="space-y-1">
+            {navItems.map((item) => {
+              const Icon = item.icon
+              const active = tab === item.id
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  disabled={item.disabled}
+                  onClick={() => setTab(item.id)}
+                  className={`w-full flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
+                    active
+                      ? 'bg-sky-500/20 text-white border border-sky-400/40'
+                      : 'text-slate-400 hover:bg-[#171936] hover:text-slate-100 disabled:opacity-40 disabled:cursor-not-allowed'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Icon className={`w-4 h-4 ${active ? 'text-sky-300' : ''}`} />
+                    {item.label}
+                  </span>
+                  {item.badge > 0 && (
+                    <span className="rounded-full bg-sky-500/20 px-2 py-0.5 text-[11px] font-bold text-sky-300">
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              )
+            })}
+          </nav>
+        </div>
+
+        <div className="pt-6 mt-6 border-t border-[#25284D] flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-white truncate">{user?.full_name}</p>
+            <p className="text-xs text-slate-400 truncate">{user?.email}</p>
+          </div>
+          <button
+            type="button"
+            onClick={logout}
+            title="Sign Out"
+            className="rounded-xl p-2 text-slate-400 hover:bg-[#1E2146] hover:text-white transition"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <main className="flex-1 p-5 lg:p-8 overflow-y-auto">
+        <header className="flex flex-wrap items-center justify-between gap-4 mb-6">
+          <div>
+            <h1 className="text-2xl font-bold text-white">Welcome back, {user?.full_name}</h1>
+            <p className="text-sm text-slate-400 mt-0.5">
+              {activeProject
+                ? `${activeProject.name} · Target Deadline: ${formatDate(activeProject.target_deadline)}`
+                : 'Developer Execution Workspace'}
+            </p>
+          </div>
+          <RoleBadge role="DEVELOPER" specialty={overview?.specialty || user?.specialty} />
+        </header>
+
+        {loading ? (
+          <div className="sf-card p-10 text-center text-slate-400">Loading Developer Execution Workspace...</div>
+        ) : !activeProject ? (
+          <EmptyStateCard
+            icon={Code2}
+            title="Waiting for Project Assignment"
+            description={`Your organization (${org?.name || ''}) has no projects yet. Share your email (${user?.email}) or workspace code (${org?.org_code}) with your Project Manager to get started.`}
+          />
+        ) : (
+          <>
+            {/* TAB 1: MY OVERVIEW */}
+            {tab === 'overview' && overview?.kpis && (
+              <div className="space-y-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                  <div className="rounded-2xl bg-gradient-to-br from-sky-500/20 via-[#171936] to-[#171936] border border-sky-500/35 p-5">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-sky-300">My Assigned Tasks</p>
+                    <p className="text-3xl font-extrabold text-white mt-2">{overview.kpis.assigned_count}</p>
+                    <p className="text-xs text-slate-400 mt-1">
+                      {overview.kpis.unassigned_count} unassigned task(s) available to claim
+                    </p>
+                  </div>
+
+                  <div className="rounded-2xl bg-gradient-to-br from-indigo-500/20 via-[#171936] to-[#171936] border border-indigo-500/35 p-5">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-indigo-300">
+                      My In-Progress (hrs)
+                    </p>
+                    <p className="text-3xl font-extrabold text-white mt-2">
+                      {formatHours(overview.kpis.in_progress_hours)}
+                    </p>
+                    <p className="text-xs text-slate-400 mt-1">Remaining active coding effort</p>
+                  </div>
+
+                  <div className="rounded-2xl bg-gradient-to-br from-emerald-500/20 via-[#171936] to-[#171936] border border-emerald-500/35 p-5">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-emerald-300">
+                      Completed This Sprint
+                    </p>
+                    <p className="text-3xl font-extrabold text-white mt-2">
+                      {formatHours(overview.kpis.completed_hours)}
+                    </p>
+                    <p className="text-xs text-slate-400 mt-1">Shipped baseline effort</p>
+                  </div>
+
+                  <div className="rounded-2xl bg-gradient-to-br from-rose-500/20 via-[#171936] to-[#171936] border border-rose-500/35 p-5">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-rose-300">
+                      High-Priority / Urgent
+                    </p>
+                    <p className="text-3xl font-extrabold text-white mt-2">{overview.kpis.urgent_count}</p>
+                    <p className="text-xs text-slate-400 mt-1">Open High priority items</p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                  <div className="lg:col-span-6 sf-card p-5">
+                    <h3 className="text-sm font-bold text-white mb-4">My Sprint Effort Breakdown (hrs)</h3>
+                    <div className="h-64">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={overview.chart || []}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#262952" />
+                          <XAxis dataKey="name" stroke="#94A3B8" fontSize={12} />
+                          <YAxis stroke="#94A3B8" fontSize={12} />
+                          <Tooltip
+                            contentStyle={{ backgroundColor: '#10122A', borderColor: '#262952', borderRadius: 12 }}
+                          />
+                          <Bar dataKey="hours" name="Effort (hrs)" fill="#38BDF8" radius={[8, 8, 0, 0]} />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
+
+                  <div className="lg:col-span-6 sf-card p-5 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-sm font-bold text-white">Priority Queue (Next 3 Tasks)</h3>
+                      <button type="button" onClick={() => setTab('board')} className="text-xs text-sky-400 hover:underline">
+                        Open Full Board &rarr;
+                      </button>
+                    </div>
+
+                    {overview.priority_queue?.length === 0 ? (
+                      <p className="text-sm text-slate-400 py-8 text-center">
+                        No open tasks assigned to you right now. Check All Team Tasks to claim work.
+                      </p>
+                    ) : (
+                      overview.priority_queue.map((t) => (
+                        <div
+                          key={t.id}
+                          className="rounded-xl bg-[#10122A] border border-[#262952] p-4 flex flex-wrap items-center justify-between gap-3"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[11px] font-semibold text-sky-300">{t.role_tag}</span>
+                              <span className="text-[11px] font-semibold text-rose-300">{t.priority}</span>
+                              <span className="text-[11px] text-slate-400">{formatHours(t.estimated_hours)}</span>
+                            </div>
+                            <p className="text-sm font-semibold text-white mt-1 truncate">{t.title}</p>
+                          </div>
+                          {t.status === 'TODO' ? (
+                            <button
+                              type="button"
+                              onClick={() => patchDevTask(t.id, { status: 'IN_PROGRESS' }, `Started "${t.title}"`)}
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500/20 border border-sky-400/40 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-500/30"
+                            >
+                              <Play className="w-3.5 h-3.5" /> Start Task
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => openTaskDetail(t)}
+                              className="sf-btn-secondary py-1.5 px-3 text-xs"
+                            >
+                              Update ({t.completion_pct}%)
+                            </button>
+                          )}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 2: SPRINT BOARD */}
+            {tab === 'board' && (
+              <div className="space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="inline-flex p-1 rounded-xl bg-[#10122A] border border-[#262952]">
+                    <button
+                      type="button"
+                      onClick={() => setOnlyMine(true)}
+                      className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+                        onlyMine ? 'bg-sky-500/25 text-sky-200 border border-sky-400/40' : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      Assigned to Me
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setOnlyMine(false)}
+                      className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+                        !onlyMine ? 'bg-sky-500/25 text-sky-200 border border-sky-400/40' : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      All Team Tasks
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className="sf-input w-auto py-2 text-xs">
+                      <option value="ALL">All Roles</option>
+                      {['Frontend', 'Backend', 'Database', 'QA', 'DevOps', 'Mobile', 'Full-Stack'].map((r) => (
+                        <option key={r} value={r}>{r}</option>
+                      ))}
+                    </select>
+                    <select value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)} className="sf-input w-auto py-2 text-xs">
+                      <option value="ALL">All Priorities</option>
+                      <option value="High">High</option>
+                      <option value="Medium">Medium</option>
+                      <option value="Low">Low</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                  {COLUMNS.map((col) => {
+                    const colTasks = visibleTasks.filter((t) => t.status === col.key)
+                    return (
+                      <div key={col.key} className="rounded-2xl bg-[#10122A]/90 border border-[#262952] p-4 space-y-3">
+                        <div className="flex items-center justify-between pb-2 border-b border-[#262952]">
+                          <div className="flex items-center gap-2">
+                            <span className={`w-2.5 h-2.5 rounded-full ${col.dot}`} />
+                            <h3 className="text-sm font-bold text-white">{col.label}</h3>
+                          </div>
+                          <span className="rounded-full bg-[#171936] px-2.5 py-0.5 text-xs font-semibold text-slate-300">
+                            {colTasks.length}
+                          </span>
+                        </div>
+
+                        {colTasks.length === 0 ? (
+                          <p className="text-xs text-slate-500 text-center py-6">No tasks</p>
+                        ) : (
+                          colTasks.map((t) => {
+                            const isMine = t.assigned_dev_id === user?.id
+                            return (
+                              <div
+                                key={t.id}
+                                className={`rounded-2xl p-4 border space-y-3 ${
+                                  t.locked
+                                    ? 'bg-[#211A1D] border-amber-500/55'
+                                    : 'bg-[#171936] border-[#262952] hover:border-sky-400/45'
+                                }`}
+                              >
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="rounded-md bg-sky-500/15 border border-sky-500/30 px-2 py-0.5 text-[11px] font-semibold text-sky-300">
+                                      {t.role_tag}
+                                    </span>
+                                    <span className="rounded-md bg-slate-500/15 px-2 py-0.5 text-[11px] font-semibold text-slate-300">
+                                      {t.priority}
+                                    </span>
+                                    {t.locked && (
+                                      <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/20 border border-amber-500/50 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                                        <Lock className="w-3 h-3" /> Pending Scope Approval
+                                      </span>
+                                    )}
+                                  </div>
+                                  <span className="text-xs font-bold text-slate-200">{formatHours(t.estimated_hours)}</span>
+                                </div>
+
+                                <div onClick={() => openTaskDetail(t)} className="cursor-pointer">
+                                  <p className="text-sm font-semibold text-white hover:text-sky-300 transition">{t.title}</p>
+                                  {t.description && (
+                                    <p className="text-xs text-slate-400 mt-1 line-clamp-2">{t.description}</p>
+                                  )}
+                                </div>
+
+                                <div className="space-y-1">
+                                  <div className="flex justify-between text-[11px] text-slate-400">
+                                    <span>{t.assignee_name || 'Unassigned'}</span>
+                                    <span>{t.completion_pct}%</span>
+                                  </div>
+                                  <div className="h-1.5 rounded-full bg-[#10122A] overflow-hidden">
+                                    <div
+                                      className="h-full bg-gradient-to-r from-sky-400 to-emerald-400"
+                                      style={{ width: `${t.completion_pct}%` }}
+                                    />
+                                  </div>
+                                </div>
+
+                                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#262952]/70">
+                                  <button
+                                    type="button"
+                                    onClick={() => openTaskDetail(t)}
+                                    className="text-xs text-slate-300 hover:text-white underline"
+                                  >
+                                    Specs &amp; Notes
+                                  </button>
+
+                                  {t.locked ? (
+                                    <span className="text-[11px] text-amber-300">Locked until client approves</span>
+                                  ) : t.assigned_dev_id === null ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => patchDevTask(t.id, { claim: true }, `Claimed "${t.title}"`)}
+                                      className="rounded-lg bg-sky-500/20 border border-sky-400/40 px-2.5 py-1 text-xs font-semibold text-sky-200 hover:bg-sky-500/30"
+                                    >
+                                      Claim Task
+                                    </button>
+                                  ) : isMine ? (
+                                    <div className="flex items-center gap-1.5">
+                                      {t.status === 'TODO' && (
+                                        <button
+                                          type="button"
+                                          onClick={() => patchDevTask(t.id, { status: 'IN_PROGRESS' }, 'Moved to In Progress')}
+                                          className="rounded-lg bg-sky-500/20 border border-sky-400/40 px-2.5 py-1 text-xs font-semibold text-sky-200"
+                                        >
+                                          Start
+                                        </button>
+                                      )}
+                                      {t.status !== 'DONE' && (
+                                        <button
+                                          type="button"
+                                          onClick={() => patchDevTask(t.id, { status: 'DONE', completion_pct: 100 }, 'Marked Done!')}
+                                          className="rounded-lg bg-emerald-500/20 border border-emerald-400/40 px-2.5 py-1 text-xs font-semibold text-emerald-200"
+                                        >
+                                          Mark Done
+                                        </button>
+                                      )}
+                                      {t.status === 'DONE' && (
+                                        <button
+                                          type="button"
+                                          onClick={() => patchDevTask(t.id, { status: 'IN_PROGRESS', completion_pct: 75 }, 'Reopened task')}
+                                          className="rounded-lg bg-slate-500/20 border border-slate-500/40 px-2.5 py-1 text-xs font-semibold text-slate-300"
+                                        >
+                                          Reopen
+                                        </button>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    <span className="text-[11px] text-slate-500">Assigned to {t.assignee_name}</span>
+                                  )}
+                                </div>
+                              </div>
+                            )
+                          })
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* TAB 3: SCOPE & SPECS (READ-ONLY) */}
+            {tab === 'scope' && scopeData && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div className="lg:col-span-7 sf-card p-6 space-y-5">
+                  <div>
+                    <h2 className="text-lg font-bold text-white">Agreed Contract Baseline Scope</h2>
+                    <p className="text-xs text-slate-400 mt-1">
+                      Read-only contract reference. Flag any client request outside this baseline to your PM.
+                    </p>
+                  </div>
+                  <p className="text-sm text-slate-200 leading-relaxed rounded-xl bg-[#10122A] border border-[#262952] p-4">
+                    {scopeData.project.baseline_scope_summary}
+                  </p>
+                  <div className="rounded-xl bg-amber-500/10 border border-amber-500/40 p-4">
+                    <p className="text-xs font-bold uppercase tracking-wider text-amber-300 mb-1.5">
+                      Explicit Contract Exclusions (Out of Scope)
+                    </p>
+                    <p className="text-sm text-amber-100">
+                      {scopeData.project.explicit_exclusions || 'No explicit exclusions listed.'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-5 sf-card p-6">
+                  <h3 className="text-base font-bold text-white mb-4">Baseline Checklist Items</h3>
+                  <ul className="space-y-2.5">
+                    {scopeData.scope_items.map((item) => (
+                      <li
+                        key={item.id}
+                        className="flex items-center gap-3 rounded-xl bg-[#10122A] border border-[#262952] px-3.5 py-2.5 text-sm"
+                      >
+                        <CheckCircle2
+                          className={`w-4 h-4 shrink-0 ${item.is_completed ? 'text-emerald-400' : 'text-slate-500'}`}
+                        />
+                        <span className={item.is_completed ? 'text-slate-400 line-through' : 'text-slate-200'}>
+                          {item.feature_name}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 4: STANDUP DIGEST & UPDATE */}
+            {tab === 'standup' && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div className="lg:col-span-5 sf-card p-6">
+                  <h2 className="text-lg font-bold text-white mb-1">Submit Daily Standup Update</h2>
+                  <p className="text-xs text-slate-400 mb-4">
+                    Logs directly into the project activity feed and next AI standup digest.
+                  </p>
+                  <form onSubmit={handleStandupSubmit} className="space-y-4">
+                    <div>
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                        Progress &amp; Plan Today *
+                      </label>
+                      <textarea
+                        rows={4}
+                        required
+                        minLength={3}
+                        value={standupForm.note}
+                        onChange={(e) => setStandupForm({ ...standupForm, note: e.target.value })}
+                        placeholder="Completed catalog pagination API; starting PayHere webhook integration today."
+                        className="sf-input"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                        Blockers (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        value={standupForm.blockers}
+                        onChange={(e) => setStandupForm({ ...standupForm, blockers: e.target.value })}
+                        placeholder="e.g. Waiting for PayHere sandbox credentials"
+                        className="sf-input"
+                      />
+                    </div>
+                    <button type="submit" disabled={postingStandup} className="sf-btn-primary w-full">
+                      <Send className="w-4 h-4" />
+                      {postingStandup ? 'Submitting...' : 'Post Standup Update'}
+                    </button>
+                  </form>
+                </div>
+
+                <div className="lg:col-span-7 sf-card p-6 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-lg font-bold text-white">Team Daily Standup Digest</h2>
+                    {digest && <StatusBadge status="ON_TRACK" />}
+                  </div>
+                  {digest ? (
+                    <div className="space-y-4">
+                      <p className="text-sm text-slate-200 rounded-xl bg-[#10122A] border border-[#262952] p-3.5">
+                        {digest.summary}
+                      </p>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                        <div className="rounded-xl bg-[#10122A] border border-[#262952] p-4">
+                          <h4 className="text-xs font-bold uppercase text-emerald-300 mb-2">Highlights</h4>
+                          <ul className="space-y-1.5 text-slate-300 text-xs">
+                            {digest.highlights.map((h, i) => <li key={i}>• {h}</li>)}
+                          </ul>
+                        </div>
+                        <div className="rounded-xl bg-[#10122A] border border-amber-500/35 p-4">
+                          <h4 className="text-xs font-bold uppercase text-amber-300 mb-2">Blockers / Watchlist</h4>
+                          <ul className="space-y-1.5 text-slate-300 text-xs">
+                            {digest.blockers.map((b, i) => <li key={i}>• {b}</li>)}
+                          </ul>
+                        </div>
+                      </div>
+                      {digest.team_updates?.length > 0 && (
+                        <div className="space-y-2 pt-2">
+                          <h4 className="text-xs font-bold uppercase text-slate-400">Recent Standup Notes</h4>
+                          {digest.team_updates.map((u) => (
+                            <div key={u.id} className="rounded-xl bg-[#10122A] border border-[#262952] p-3 text-xs">
+                              <div className="flex justify-between text-slate-400 mb-1">
+                                <span className="font-semibold text-sky-300">{u.full_name}</span>
+                                <span>{formatDateTime(u.created_at)}</span>
+                              </div>
+                              <p className="text-slate-200 whitespace-pre-line">{u.raw_notes}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-slate-400">Loading digest...</p>
+                  )}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </main>
+
+      {/* Task Detail Modal */}
+      <Modal
+        open={Boolean(detailTask)}
+        onClose={() => setDetailTask(null)}
+        title={detailTask?.title || 'Task Details'}
+        subtitle={detailTask ? `${detailTask.role_tag} · ${formatHours(detailTask.estimated_hours)} · ${detailTask.priority} Priority` : ''}
+      >
+        {detailTask && (
+          <div className="space-y-4">
+            {detailTask.locked && (
+              <div className="flex items-start gap-2.5 rounded-xl bg-amber-500/15 border border-amber-500/50 p-4 text-sm text-amber-200">
+                <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold text-amber-300">Pending Scope Approval</p>
+                  <p className="text-xs mt-0.5">
+                    This task violates baseline clause &ldquo;{detailTask.violated_clause}&rdquo; and is locked until
+                    approved by the client so engineering hours are protected.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                Technical Acceptance Criteria
+              </p>
+              <p className="text-sm text-slate-200 rounded-xl bg-[#10122A] border border-[#262952] p-3.5">
+                {detailTask.description || 'No acceptance criteria provided.'}
+              </p>
+            </div>
+
+            {!detailTask.locked && detailTask.assigned_dev_id === user?.id && (
+              <>
+                <div>
+                  <div className="flex justify-between text-xs font-semibold text-slate-300 mb-1.5">
+                    <span>Completion Percentage</span>
+                    <span className="text-sky-300">{pctDraft}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="5"
+                    value={pctDraft}
+                    onChange={(e) => setPctDraft(Number(e.target.value))}
+                    className="w-full accent-sky-400"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                    Technical Implementation Notes
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={devNotesDraft}
+                    onChange={(e) => setDevNotesDraft(e.target.value)}
+                    placeholder="PR links, API notes, edge cases..."
+                    className="sf-input"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button type="button" onClick={() => setDetailTask(null)} className="sf-btn-secondary">
+                    Close
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingTask}
+                    onClick={() =>
+                      patchDevTask(
+                        detailTask.id,
+                        { completion_pct: pctDraft, dev_notes: devNotesDraft },
+                        'Task progress & notes saved.'
+                      )
+                    }
+                    className="sf-btn-primary"
+                  >
+                    {savingTask ? 'Saving...' : 'Save Progress & Notes'}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+      </Modal>
+
+      <Toast toast={toast} onDismiss={() => setToast(null)} />
+    </div>
+  )
+}

@@ -1,0 +1,51 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    background: radial-gradient(circle at 12% 10%, #1c1f4a 0%, #141532 36%, #0c0d1e 100%);
+    background-attachment: fixed;
+    color: #f1f5f9;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+}
+
+@layer components {
+  .sf-card {
+    @apply rounded-2xl bg-[#171936] border border-[#262952] transition-all duration-200;
+  }
+  .sf-card-hover {
+    @apply rounded-2xl bg-[#171936] border border-[#262952] transition-all duration-200 hover:border-indigo-500/50 hover:shadow-[0_0_28px_rgba(99,102,241,0.16)];
+  }
+  .sf-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 transition hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .sf-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-[#1E2146] border border-[#2F3366] px-4 py-2.5 text-sm font-medium text-slate-200 transition hover:bg-[#252957] hover:border-indigo-400/40 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .sf-input {
+    @apply w-full rounded-xl bg-[#10122A] border border-[#262952] px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #0c0d1e;
+}
+::-webkit-scrollbar-thumb {
+  background: #262952;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3d4280;
+}
