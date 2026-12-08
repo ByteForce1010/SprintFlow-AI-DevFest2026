@@ -30,6 +30,18 @@ if DB_SOCKET:
     DB_CONFIG.pop("port", None)
     DB_CONFIG["unix_socket"] = DB_SOCKET
 
+DB_SSL = (
+    os.getenv("DB_SSL", "").strip().lower() in ("1", "true", "yes")
+    or DB_CONFIG.get("host", "").endswith(".tidbcloud.com")
+)
+if DB_SSL and not DB_SOCKET:
+    import certifi
+
+    DB_CONFIG["ssl_ca"] = os.getenv("DB_SSL_CA") or certifi.where()
+    DB_CONFIG["ssl_verify_cert"] = True
+    DB_CONFIG["ssl_verify_identity"] = True
+    DB_CONFIG["use_pure"] = True
+
 _pool: pooling.MySQLConnectionPool | None = None
 
 
@@ -42,7 +54,9 @@ def _get_pool() -> pooling.MySQLConnectionPool:
 
 def get_db_connection():
     """Returns a pooled connection (call .close() to return it to the pool)."""
-    return _get_pool().get_connection()
+    conn = _get_pool().get_connection()
+    conn.ping(reconnect=True, attempts=3, delay=1)
+    return conn
 
 
 @contextmanager
