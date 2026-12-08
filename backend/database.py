@@ -24,6 +24,12 @@ DB_CONFIG = {
     "autocommit": False,
 }
 
+DB_SOCKET = os.getenv("DB_SOCKET")
+if DB_SOCKET:
+    DB_CONFIG.pop("host", None)
+    DB_CONFIG.pop("port", None)
+    DB_CONFIG["unix_socket"] = DB_SOCKET
+
 _pool: pooling.MySQLConnectionPool | None = None
 
 
