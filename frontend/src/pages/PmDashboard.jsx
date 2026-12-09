@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Activity,
   AlertTriangle,
+  Building2,
   Check,
   CheckSquare,
   Copy,
@@ -34,7 +35,6 @@ import {
   formatDateTime,
   formatHours,
   GuardrailsBadge,
-  RoleBadge,
   SprintFlowLogo,
   StatusBadge,
   Toast,
@@ -196,21 +196,46 @@ export default function PmDashboard() {
           </div>
 
           {/* Organization Header + Copyable Invite Code */}
-          <div className="rounded-2xl bg-[#171936] border border-[#262952] p-3.5 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-bold text-white truncate">{org?.name || 'Organization'}</p>
-              <RoleBadge role="PROJECT_MANAGER" />
+          <div className="rounded-2xl bg-gradient-to-b from-[#1A1D3D] to-[#141632] border border-[#2B2F5E] p-4 space-y-3 shadow-sm">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-400/25 flex items-center justify-center shrink-0">
+                <Building2 className="w-4 h-4 text-indigo-300" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Workspace
+                </p>
+                <p
+                  className="text-sm font-semibold text-white leading-snug break-words mt-0.5"
+                  title={org?.name || 'Organization'}
+                >
+                  {org?.name || 'Organization'}
+                </p>
+              </div>
             </div>
             {org?.org_code && (
               <button
                 type="button"
                 onClick={copyOrgCode}
-                className="w-full flex items-center justify-between rounded-xl bg-[#10122A] border border-[#262952] hover:border-indigo-500/50 px-3 py-1.5 text-xs transition"
+                title="Copy workspace invite code"
+                className="group w-full flex items-center justify-between rounded-xl bg-[#0F1128] border border-[#262952] hover:border-indigo-400/50 hover:bg-[#131636] px-3 py-2 text-xs transition"
               >
                 <span className="text-slate-400">
-                  Code: <strong className="font-mono text-indigo-300">{org.org_code}</strong>
+                  Code:{' '}
+                  <strong className="font-mono font-semibold tracking-wide text-indigo-300">
+                    {org.org_code}
+                  </strong>
                 </span>
-                {copiedCode ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-slate-400" />}
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 group-hover:text-indigo-300 transition">
+                  {copiedCode ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-400" />
+                      <span className="text-emerald-400">Copied</span>
+                    </>
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
+                </span>
               </button>
             )}
           </div>

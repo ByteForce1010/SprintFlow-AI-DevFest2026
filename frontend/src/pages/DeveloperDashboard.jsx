@@ -3,8 +3,11 @@ import {
   Activity,
   AlertTriangle,
   BookOpen,
+  Building2,
+  Check,
   CheckCircle2,
   Code2,
+  Copy,
   FolderKanban,
   LayoutDashboard,
   Lock,
@@ -21,7 +24,6 @@ import {
   formatDateTime,
   formatHours,
   Modal,
-  RoleBadge,
   SprintFlowLogo,
   StatusBadge,
   Toast,
@@ -43,6 +45,7 @@ export default function DeveloperDashboard() {
   const [digest, setDigest] = useState(null)
   const [loading, setLoading] = useState(true)
   const [toast, setToast] = useState(null)
+  const [copiedCode, setCopiedCode] = useState(false)
 
   // Board filters
   const [onlyMine, setOnlyMine] = useState(true)
@@ -62,6 +65,15 @@ export default function DeveloperDashboard() {
   const showToast = useCallback((message, type = 'success') => {
     setToast({ message, type })
   }, [])
+
+  function copyOrgCode() {
+    const code = overview?.organization?.org_code || user?.organization?.org_code
+    if (!code) return
+    navigator.clipboard?.writeText(code)
+    setCopiedCode(true)
+    showToast(`Workspace code ${code} copied!`)
+    setTimeout(() => setCopiedCode(false), 1800)
+  }
 
   const loadWorkspace = useCallback(
     async (projectIdOverride) => {
@@ -176,13 +188,47 @@ export default function DeveloperDashboard() {
         <div className="space-y-6">
           <SprintFlowLogo />
 
-          <div className="rounded-2xl bg-[#171936] border border-[#262952] p-3.5 space-y-2">
-            <p className="text-xs font-bold text-white truncate">{org?.name || 'Engineering Team'}</p>
-            <RoleBadge role="DEVELOPER" specialty={overview?.specialty || user?.specialty} />
+          <div className="rounded-2xl bg-gradient-to-b from-[#1A1D3D] to-[#141632] border border-[#2B2F5E] p-4 space-y-3 shadow-sm">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-400/25 flex items-center justify-center shrink-0">
+                <Building2 className="w-4 h-4 text-sky-300" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Workspace
+                </p>
+                <p
+                  className="text-sm font-semibold text-white leading-snug break-words mt-0.5"
+                  title={org?.name || 'Engineering Team'}
+                >
+                  {org?.name || 'Engineering Team'}
+                </p>
+              </div>
+            </div>
             {org?.org_code && (
-              <p className="text-[11px] text-slate-400">
-                Workspace: <span className="font-mono text-sky-300">{org.org_code}</span>
-              </p>
+              <button
+                type="button"
+                onClick={copyOrgCode}
+                title="Copy workspace code"
+                className="group w-full flex items-center justify-between rounded-xl bg-[#0F1128] border border-[#262952] hover:border-sky-400/50 hover:bg-[#131636] px-3 py-2 text-xs transition"
+              >
+                <span className="text-slate-400">
+                  Code:{' '}
+                  <strong className="font-mono font-semibold tracking-wide text-sky-300">
+                    {org.org_code}
+                  </strong>
+                </span>
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 group-hover:text-sky-300 transition">
+                  {copiedCode ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-400" />
+                      <span className="text-emerald-400">Copied</span>
+                    </>
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
+                </span>
+              </button>
             )}
           </div>
 
@@ -266,7 +312,6 @@ export default function DeveloperDashboard() {
                 : 'Developer Execution Workspace'}
             </p>
           </div>
-          <RoleBadge role="DEVELOPER" specialty={overview?.specialty || user?.specialty} />
         </header>
 
         {loading ? (

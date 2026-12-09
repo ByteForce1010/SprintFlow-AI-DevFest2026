@@ -23,7 +23,6 @@ import {
   formatDate,
   formatDateTime,
   formatHours,
-  RoleBadge,
   SprintFlowLogo,
   StatusBadge,
   Toast,
@@ -218,7 +217,21 @@ export default function ClientDashboard() {
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <SprintFlowLogo />
-            <RoleBadge role="CLIENT" />
+            {org?.name && (
+              <div className="hidden md:flex items-center gap-2.5 rounded-xl bg-gradient-to-b from-[#1A1D3D] to-[#141632] border border-[#2B2F5E] px-3 py-1.5 shadow-sm">
+                <div className="w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-400/25 flex items-center justify-center shrink-0">
+                  <Building2 className="w-3.5 h-3.5 text-emerald-300" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[9px] font-semibold uppercase tracking-wider text-slate-400 leading-none">
+                    Workspace
+                  </p>
+                  <p className="text-xs font-semibold text-white leading-tight truncate max-w-[200px] mt-0.5" title={org.name}>
+                    {org.name}
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-3">

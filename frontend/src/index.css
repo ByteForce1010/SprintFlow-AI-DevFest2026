@@ -49,3 +49,33 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #3d4280;
 }
+
+
+@keyframes sf-rocket-float {
+  0%, 100% { transform: translate(0px, 0px); }
+  50% { transform: translate(4px, -5px); }
+}
+
+@keyframes sf-flame-pulse {
+  0%, 100% { opacity: 0.92; transform: scaleY(1); }
+  50% { opacity: 1; transform: scaleY(1.06); }
+}
+
+@keyframes sf-star-twinkle {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}
+
+.sf-rocket-float {
+  animation: sf-rocket-float 4.2s ease-in-out infinite;
+}
+
+.sf-flame-pulse {
+  transform-box: fill-box;
+  transform-origin: center top;
+  animation: sf-flame-pulse 0.9s ease-in-out infinite;
+}
+
+.sf-star-twinkle {
+  animation: sf-star-twinkle 3.2s ease-in-out infinite;
+}
