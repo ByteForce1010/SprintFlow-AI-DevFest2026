@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, Building2, CheckCircle2, KeyRound, LogOut, ShieldAlert, XCircle } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Building2, CheckCircle2, KeyRound, LogOut, ShieldAlert, XCircle } from 'lucide-react'
 import { apiRequest } from '../../api/client'
 import { getDestinationForUser, useAuth } from '../../context/AuthContext'
-import { SprintFlowLogo } from '../../components/UiPrimitives'
+import { PageBackdrop, Spinner, SprintFlowLogo } from '../../components/UiPrimitives'
 
 function suggestSlug(name) {
   return name
@@ -74,7 +74,7 @@ export default function OrgRegistration() {
         },
       })
       const updated = applyAuthPayload(data)
-      navigate(getDestinationForUser(updated), { replace: true })
+      navigate(getDestinationForUser(updated))
     } catch (err) {
       setError(err.message || 'Could not register organization')
     } finally {
@@ -92,7 +92,7 @@ export default function OrgRegistration() {
         body: { org_code: joinCode.trim().toUpperCase() },
       })
       const updated = applyAuthPayload(data)
-      navigate(getDestinationForUser(updated), { replace: true })
+      navigate(getDestinationForUser(updated))
     } catch (err) {
       setError(err.message || 'Workspace code not found')
     } finally {
@@ -100,11 +100,37 @@ export default function OrgRegistration() {
     }
   }
 
+  async function handleBack() {
+    setError('')
+    setSubmitting(true)
+    try {
+      const data = await apiRequest('/onboarding/back', { method: 'POST' })
+      applyAuthPayload(data)
+      navigate('/onboarding/account-type')
+    } catch (err) {
+      setError(err.message || 'Could not go back')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4 lg:p-8">
-      <div className="w-full max-w-3xl">
-        <div className="flex items-center justify-between mb-6">
-          <SprintFlowLogo />
+    <div className="relative min-h-screen flex flex-col items-center justify-center p-4 lg:p-8">
+      <PageBackdrop image="/images/bg-auth.png" />
+      <div className="relative z-10 w-full max-w-3xl sf-fade-in">
+        <div className="flex items-center justify-between gap-3 mb-6">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={handleBack}
+              className="sf-btn-secondary py-1.5 px-3 text-xs"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              Back
+            </button>
+            <SprintFlowLogo />
+          </div>
           <div className="flex items-center gap-3">
             <span className="text-xs text-slate-400 hidden sm:inline">{user?.email}</span>
             <button type="button" onClick={logout} className="sf-btn-secondary py-1.5 px-3 text-xs">
@@ -131,17 +157,17 @@ export default function OrgRegistration() {
             </p>
           </div>
 
-          <div className="flex p-1 rounded-xl bg-[#0C0D1E] border border-[#262952] mb-6">
+          <div className="flex p-1.5 rounded-2xl bg-white/[0.05] border border-white/10 backdrop-blur-md mb-6">
             <button
               type="button"
               onClick={() => {
                 setMode('register')
                 setError('')
               }}
-              className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-semibold rounded-lg transition ${
+              className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-semibold rounded-xl transition ${
                 mode === 'register'
-                  ? 'bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] text-white shadow'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] text-white shadow-lg shadow-indigo-500/25'
+                  : 'text-slate-300/80 hover:text-white'
               }`}
             >
               <Building2 className="w-4 h-4" />
@@ -153,10 +179,10 @@ export default function OrgRegistration() {
                 setMode('join')
                 setError('')
               }}
-              className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-semibold rounded-lg transition ${
+              className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-semibold rounded-xl transition ${
                 mode === 'join'
-                  ? 'bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] text-white shadow'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] text-white shadow-lg shadow-indigo-500/25'
+                  : 'text-slate-300/80 hover:text-white'
               }`}
             >
               <KeyRound className="w-4 h-4" />
@@ -323,13 +349,14 @@ export default function OrgRegistration() {
               </div>
 
               <button type="submit" disabled={submitting} className="sf-btn-primary w-full py-3 mt-2">
+                {submitting && <Spinner />}
                 {submitting ? 'Registering Organization...' : 'Save Organization & Continue'}
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>
           ) : (
             <form onSubmit={handleJoin} className="space-y-4">
-              <div className="rounded-xl bg-[#10122A] border border-[#262952] p-4 text-sm text-slate-300">
+              <div className="rounded-xl glass-subcard p-4 text-sm text-slate-300">
                 Ask your Project Manager for their Workspace Invite Code (for example{' '}
                 <code className="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-mono">HYPECODE</code>) to
                 join their active engineering organization.
@@ -349,6 +376,7 @@ export default function OrgRegistration() {
                 />
               </div>
               <button type="submit" disabled={submitting} className="sf-btn-primary w-full py-3">
+                {submitting && <Spinner />}
                 {submitting ? 'Joining Workspace...' : 'Join Workspace & Select Role'}
                 <ArrowRight className="w-4 h-4" />
               </button>

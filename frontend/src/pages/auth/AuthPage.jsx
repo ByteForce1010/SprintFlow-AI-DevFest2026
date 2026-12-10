@@ -3,16 +3,15 @@ import { useNavigate } from 'react-router-dom'
 import { ArrowRight, Lock, Mail, ShieldAlert, User } from 'lucide-react'
 import { apiRequest } from '../../api/client'
 import { getDestinationForUser, useAuth } from '../../context/AuthContext'
-import { SprintFlowLogo } from '../../components/UiPrimitives'
+import { PageBackdrop, SprintFlowLogo } from '../../components/UiPrimitives'
 import LoginRocketArt from '../../components/LoginRocketArt'
-import authBgImg from '../../assets/auth-bg.jpg'
 
 const glassInputClass =
   'w-full rounded-xl bg-white/[0.06] border border-white/15 px-3.5 py-2.5 text-sm text-white placeholder-slate-400/80 outline-none backdrop-blur-md transition focus:bg-white/[0.10] focus:border-indigo-400/70 focus:ring-2 focus:ring-indigo-400/25'
 
 export default function AuthPage() {
   const navigate = useNavigate()
-  const { applyAuthPayload } = useAuth()
+  const { applyAuthPayload, sessionNotice, clearSessionNotice } = useAuth()
   const [tab, setTab] = useState('signin')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
@@ -28,6 +27,7 @@ export default function AuthPage() {
   async function handleSignIn(e) {
     e.preventDefault()
     setError('')
+    clearSessionNotice()
     setSubmitting(true)
     try {
       const data = await apiRequest('/auth/login', {
@@ -47,6 +47,7 @@ export default function AuthPage() {
   async function handleSignUp(e) {
     e.preventDefault()
     setError('')
+    clearSessionNotice()
     if (signupForm.password.length < 8) {
       setError('Password must be at least 8 characters long.')
       return
@@ -72,15 +73,8 @@ export default function AuthPage() {
   }
 
   return (
-    <div className="relative min-h-screen flex items-center justify-center p-4 sm:p-6 lg:p-10 overflow-hidden bg-[#070816]">
-      {/* Cosmic Background */}
-      <img
-        src={authBgImg}
-        alt=""
-        aria-hidden="true"
-        className="pointer-events-none select-none fixed inset-0 w-full h-full object-cover scale-105 opacity-90"
-      />
-      <div className="pointer-events-none fixed inset-0 bg-gradient-to-br from-[#070816]/65 via-[#0B0D24]/40 to-[#070816]/75" />
+    <div className="relative min-h-screen flex items-center justify-center p-4 sm:p-6 lg:p-10 overflow-hidden">
+      <PageBackdrop image="/images/bg-auth.png" />
 
       {/* Full-Card Frosted Glass Container */}
       <div className="relative z-10 w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 rounded-[28px] overflow-hidden border border-white/15 bg-[#0D0F26]/45 backdrop-blur-2xl shadow-[0_24px_80px_rgba(3,5,20,0.75),inset_0_1px_0_rgba(255,255,255,0.16)]">
@@ -136,6 +130,7 @@ export default function AuthPage() {
                 onClick={() => {
                   setTab('signin')
                   setError('')
+                  clearSessionNotice()
                 }}
                 className={`flex-1 py-2.5 text-sm font-semibold rounded-xl transition ${
                   tab === 'signin'
@@ -150,6 +145,7 @@ export default function AuthPage() {
                 onClick={() => {
                   setTab('signup')
                   setError('')
+                  clearSessionNotice()
                 }}
                 className={`flex-1 py-2.5 text-sm font-semibold rounded-xl transition ${
                   tab === 'signup'
@@ -160,6 +156,13 @@ export default function AuthPage() {
                 Sign Up
               </button>
             </div>
+
+            {sessionNotice && !error && (
+              <div className="mb-5 flex items-start gap-2.5 rounded-xl bg-amber-500/15 border border-amber-400/35 backdrop-blur-md px-4 py-3 text-sm text-amber-100">
+                <ShieldAlert className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                <span>{sessionNotice}</span>
+              </div>
+            )}
 
             {error && (
               <div className="mb-5 flex items-start gap-2.5 rounded-xl bg-rose-500/15 border border-rose-400/35 backdrop-blur-md px-4 py-3 text-sm text-rose-200">

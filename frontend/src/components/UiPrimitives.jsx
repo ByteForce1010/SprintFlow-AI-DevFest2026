@@ -1,5 +1,6 @@
-import React, { useEffect } from 'react'
-import { CheckCircle2, AlertTriangle, ShieldCheck, X } from 'lucide-react'
+import React, { useEffect, useState } from 'react'
+import { CheckCircle2, AlertTriangle, Loader2, ShieldCheck, X } from 'lucide-react'
+import { fetchAuthorizedBlobUrl } from '../api/client'
 
 export function formatHours(value) {
   const num = Number(value ?? 0)
@@ -135,17 +136,22 @@ export function Modal({ open, onClose, title, subtitle, maxWidth = 'max-w-2xl', 
 
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
-      <div className={`w-full ${maxWidth} rounded-2xl bg-[#151734] border border-[#2D3163] shadow-2xl overflow-hidden max-h-[90vh] flex flex-col`}>
-        <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-[#262952] bg-[#10122A]">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose?.()
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm sf-fade-in"
+    >
+      <div className={`w-full ${maxWidth} glass-modal rounded-2xl overflow-hidden max-h-[90vh] flex flex-col`}>
+        <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-white/10 bg-white/[0.03]">
           <div>
             <h3 className="text-lg font-semibold text-white">{title}</h3>
-            {subtitle && <p className="text-xs text-slate-400 mt-0.5">{subtitle}</p>}
+            {subtitle && <p className="text-xs text-slate-300/80 mt-0.5">{subtitle}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-[#1E2146] hover:text-white transition"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition"
             aria-label="Close modal"
           >
             <X className="w-5 h-5" />
@@ -166,24 +172,116 @@ export function Toast({ toast, onDismiss }) {
 
   if (!toast) return null
   const isError = toast.type === 'error'
+  const isWarning = toast.type === 'warning'
+  const toneClass = isError
+    ? 'bg-rose-950/85 border-rose-400/45 text-rose-100'
+    : isWarning
+    ? 'bg-amber-950/85 border-amber-400/45 text-amber-100'
+    : 'bg-emerald-950/85 border-emerald-400/45 text-emerald-100'
+
   return (
-    <div className="fixed bottom-5 right-5 z-[60] max-w-md">
-      <div
-        className={`flex items-start gap-3 rounded-xl border px-4 py-3 shadow-2xl backdrop-blur-md ${
-          isError
-            ? 'bg-rose-950/90 border-rose-500/50 text-rose-100'
-            : 'bg-emerald-950/90 border-emerald-500/50 text-emerald-100'
-        }`}
-      >
+    <div className="fixed bottom-5 right-5 z-[60] max-w-md sf-fade-in">
+      <div className={`flex items-start gap-3 rounded-xl border px-4 py-3 shadow-2xl backdrop-blur-xl ${toneClass}`}>
         {isError ? (
-          <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+          <AlertTriangle className="w-5 h-5 text-rose-300 shrink-0 mt-0.5" />
+        ) : isWarning ? (
+          <AlertTriangle className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
         ) : (
-          <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+          <CheckCircle2 className="w-5 h-5 text-emerald-300 shrink-0 mt-0.5" />
         )}
         <p className="text-sm font-medium flex-1">{toast.message}</p>
-        <button type="button" onClick={onDismiss} className="text-slate-400 hover:text-white">
+        <button type="button" onClick={onDismiss} className="text-slate-300 hover:text-white">
           <X className="w-4 h-4" />
         </button>
+      </div>
+    </div>
+  )
+}
+
+export function Spinner({ className = 'w-4 h-4' }) {
+  return <Loader2 className={`animate-spin ${className}`} />
+}
+
+export function AuthorizedAudioPlayer({ path }) {
+  const [url, setUrl] = useState('')
+  const [err, setErr] = useState('')
+
+  useEffect(() => {
+    let active = true
+    let objUrl = ''
+    setUrl('')
+    setErr('')
+    fetchAuthorizedBlobUrl(path)
+      .then((u) => {
+        if (!active) {
+          URL.revokeObjectURL(u)
+          return
+        }
+        objUrl = u
+        setUrl(u)
+      })
+      .catch(() => {
+        if (active) setErr('Audio preview unavailable')
+      })
+    return () => {
+      active = false
+      if (objUrl) URL.revokeObjectURL(objUrl)
+    }
+  }, [path])
+
+  if (err) return <span className="text-xs text-slate-400">{err}</span>
+  if (!url) return <span className="text-xs text-slate-400">Loading audio...</span>
+  return <audio controls src={url} className="h-9 w-full max-w-sm mt-2" />
+}
+
+export function PageBackdrop({ image }) {
+  return (
+    <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#070816]" aria-hidden="true">
+      <div
+        className="absolute inset-0 bg-cover bg-center bg-no-repeat scale-105 opacity-90"
+        style={{ backgroundImage: `url(${image})` }}
+      />
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            'radial-gradient(circle at 50% 25%, rgba(7, 9, 24, 0.42) 0%, rgba(7, 9, 24, 0.68) 100%)',
+        }}
+      />
+    </div>
+  )
+}
+
+export const GLASS_TOOLTIP_STYLE = {
+  backgroundColor: 'rgba(12, 14, 34, 0.85)',
+  backdropFilter: 'blur(16px)',
+  borderColor: 'rgba(255, 255, 255, 0.16)',
+  borderRadius: '14px',
+  boxShadow: '0 12px 32px rgba(0, 0, 0, 0.45)',
+  color: '#F8FAFC',
+}
+
+export function DashboardSkeleton({ cards = 4 }) {
+  return (
+    <div className="space-y-6 sf-fade-in">
+      <div className={`grid grid-cols-1 sm:grid-cols-2 ${cards === 3 ? 'md:grid-cols-3' : 'xl:grid-cols-4'} gap-6`}>
+        {Array.from({ length: cards }).map((_, i) => (
+          <div key={i} className="glass-card p-6 space-y-3">
+            <div className="h-3 w-24 rounded sf-skeleton" />
+            <div className="h-8 w-20 rounded sf-skeleton" />
+            <div className="h-3 w-36 rounded sf-skeleton" />
+          </div>
+        ))}
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="glass-card p-6 h-72 space-y-4">
+          <div className="h-4 w-44 rounded sf-skeleton" />
+          <div className="h-52 w-full rounded-xl sf-skeleton" />
+        </div>
+        <div className="glass-card p-6 h-72 space-y-4">
+          <div className="h-4 w-44 rounded sf-skeleton" />
+          <div className="h-52 w-full rounded-xl sf-skeleton" />
+        </div>
       </div>
     </div>
   )

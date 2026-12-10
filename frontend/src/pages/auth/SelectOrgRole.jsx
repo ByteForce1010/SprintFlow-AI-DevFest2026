@@ -1,9 +1,9 @@
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, Building2, Code2, ClipboardCheck, LogOut, ShieldAlert } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Building2, Code2, ClipboardCheck, LogOut, ShieldAlert } from 'lucide-react'
 import { apiRequest } from '../../api/client'
 import { getDestinationForUser, useAuth } from '../../context/AuthContext'
-import { SprintFlowLogo } from '../../components/UiPrimitives'
+import { PageBackdrop, Spinner, SprintFlowLogo } from '../../components/UiPrimitives'
 
 const SPECIALTIES = ['Frontend', 'Backend', 'Full-Stack', 'Mobile', 'Database', 'DevOps', 'QA']
 
@@ -37,11 +37,37 @@ export default function SelectOrgRole() {
     }
   }
 
+  async function handleBack() {
+    setError('')
+    setSubmitting(true)
+    try {
+      const data = await apiRequest('/onboarding/back', { method: 'POST' })
+      applyAuthPayload(data)
+      navigate('/onboarding/organization')
+    } catch (err) {
+      setError(err.message || 'Could not go back')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4 lg:p-8">
-      <div className="w-full max-w-4xl">
-        <div className="flex items-center justify-between mb-6">
-          <SprintFlowLogo />
+    <div className="relative min-h-screen flex flex-col items-center justify-center p-4 lg:p-8">
+      <PageBackdrop image="/images/bg-auth.png" />
+      <div className="relative z-10 w-full max-w-4xl sf-fade-in">
+        <div className="flex items-center justify-between gap-3 mb-6">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={handleBack}
+              className="sf-btn-secondary py-1.5 px-3 text-xs"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              Back
+            </button>
+            <SprintFlowLogo />
+          </div>
           <button type="button" onClick={logout} className="sf-btn-secondary py-1.5 px-3 text-xs">
             <LogOut className="w-3.5 h-3.5" />
             Sign Out
@@ -60,7 +86,7 @@ export default function SelectOrgRole() {
             </div>
 
             {user?.organization && (
-              <div className="inline-flex items-center gap-2 rounded-full bg-[#10122A] border border-[#2D3163] px-3.5 py-1.5 text-xs">
+              <div className="inline-flex items-center gap-2 rounded-full glass-subcard px-3.5 py-1.5 text-xs">
                 <Building2 className="w-3.5 h-3.5 text-indigo-400" />
                 <span className="font-semibold text-white">{user.organization.name}</span>
                 <span className="font-mono text-indigo-300">({user.organization.org_code})</span>
@@ -86,10 +112,10 @@ export default function SelectOrgRole() {
             {/* Project Manager Card */}
             <div
               onClick={() => setRole('PROJECT_MANAGER')}
-              className={`cursor-pointer rounded-2xl p-6 border transition-all ${
+              className={`cursor-pointer rounded-2xl p-6 border backdrop-blur-xl transition-all ${
                 role === 'PROJECT_MANAGER'
-                  ? 'bg-[#1D1B45] border-violet-500 shadow-[0_0_28px_rgba(139,92,246,0.22)]'
-                  : 'bg-[#12142E] border-[#262952] hover:border-violet-500/40'
+                  ? 'bg-violet-500/15 border-violet-400/70 shadow-[0_0_28px_rgba(139,92,246,0.22)]'
+                  : 'glass-subcard hover:border-violet-400/40'
               }`}
             >
               <div className="flex items-center justify-between mb-4">
@@ -110,10 +136,10 @@ export default function SelectOrgRole() {
             {/* Developer Card */}
             <div
               onClick={() => setRole('DEVELOPER')}
-              className={`cursor-pointer rounded-2xl p-6 border transition-all ${
+              className={`cursor-pointer rounded-2xl p-6 border backdrop-blur-xl transition-all ${
                 role === 'DEVELOPER'
-                  ? 'bg-[#12203A] border-sky-400 shadow-[0_0_28px_rgba(56,189,248,0.2)]'
-                  : 'bg-[#12142E] border-[#262952] hover:border-sky-400/40'
+                  ? 'bg-sky-500/15 border-sky-400/70 shadow-[0_0_28px_rgba(56,189,248,0.2)]'
+                  : 'glass-subcard hover:border-sky-400/40'
               }`}
             >
               <div className="flex items-center justify-between mb-4">
@@ -153,6 +179,7 @@ export default function SelectOrgRole() {
           </div>
 
           <button type="submit" disabled={submitting} className="sf-btn-primary w-full py-3.5 mt-8 text-base">
+            {submitting && <Spinner />}
             {submitting ? 'Configuring Workspace...' : 'Complete Setup & Open Dashboard'}
             <ArrowRight className="w-4 h-4" />
           </button>

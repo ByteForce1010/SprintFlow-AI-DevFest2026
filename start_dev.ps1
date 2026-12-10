@@ -9,11 +9,11 @@ if (-not (Test-Path $PythonExe)) {
     exit 1
 }
 
-Write-Host "Starting SprintFlow AI Backend on http://127.0.0.1:8002 ..." -ForegroundColor Cyan
+Write-Host "Starting SprintFlow AI Backend on http://127.0.0.1:8001 ..." -ForegroundColor Cyan
 Start-Process powershell -ArgumentList @(
     "-NoExit",
     "-Command",
-    "Set-Location '$BackendDir'; & '$PythonExe' -m uvicorn main:app --reload --host 127.0.0.1 --port 8002"
+    "Set-Location '$BackendDir'; & '$PythonExe' -m uvicorn main:app --reload --host 127.0.0.1 --port 8001"
 )
 
 Write-Host "Starting SprintFlow AI Frontend on http://127.0.0.1:5173 ..." -ForegroundColor Magenta

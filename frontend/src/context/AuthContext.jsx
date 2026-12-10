@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import { apiRequest, clearSession, getStoredToken, getStoredUser, setSession } from '../api/client'
+import { ApiError, apiRequest, clearSession, getStoredToken, getStoredUser, setSession } from '../api/client'
 
 const AuthContext = createContext(null)
 
@@ -20,19 +20,32 @@ export function AuthProvider({ children }) {
   const [token, setToken] = useState(() => getStoredToken())
   const [user, setUser] = useState(() => getStoredUser())
   const [loading, setLoading] = useState(() => Boolean(getStoredToken()))
+  const [sessionNotice, setSessionNotice] = useState('')
+
+  const clearSessionNotice = useCallback(() => setSessionNotice(''), [])
 
   const applyAuthPayload = useCallback((payload) => {
     setSession(payload.access_token, payload.user)
     setToken(payload.access_token)
     setUser(payload.user)
+    setSessionNotice('')
     return payload.user
   }, [])
 
-  const logout = useCallback(() => {
+  const logout = useCallback((notice = '') => {
     clearSession()
     setToken(null)
     setUser(null)
+    setSessionNotice(typeof notice === 'string' ? notice : '')
   }, [])
+
+  useEffect(() => {
+    const onUnauthorized = () => {
+      logout('Your session expired. Please sign in again.')
+    }
+    window.addEventListener('sprintflow:unauthorized', onUnauthorized)
+    return () => window.removeEventListener('sprintflow:unauthorized', onUnauthorized)
+  }, [logout])
 
   const refreshMe = useCallback(async () => {
     const current = getStoredToken()
@@ -43,8 +56,10 @@ export function AuthProvider({ children }) {
     try {
       const payload = await apiRequest('/auth/me', { token: current })
       return applyAuthPayload(payload)
-    } catch {
-      logout()
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        logout('Your session expired. Please sign in again.')
+      }
       return null
     } finally {
       setLoading(false)
@@ -56,7 +71,9 @@ export function AuthProvider({ children }) {
   }, [refreshMe])
 
   return (
-    <AuthContext.Provider value={{ token, user, loading, applyAuthPayload, logout, refreshMe }}>
+    <AuthContext.Provider
+      value={{ token, user, loading, sessionNotice, clearSessionNotice, applyAuthPayload, logout, refreshMe }}
+    >
       {children}
     </AuthContext.Provider>
   )

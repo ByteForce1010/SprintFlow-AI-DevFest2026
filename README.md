@@ -19,7 +19,7 @@ Built for **AI Kasthiram — DevFest Sri Lanka 2026** (*Track: Future of Work*)
 
 ## Tech Stack
 - **AI Engine:** Google Gemini (`google-genai` SDK) with 503/429 retry & model fallback chain
-- **Backend:** Python, FastAPI, Pydantic, MySQL Connector (`http://127.0.0.1:8002`)
+- **Backend:** Python, FastAPI, Pydantic, MySQL Connector (`http://127.0.0.1:8001`)
 - **Frontend:** React 18, Vite, Tailwind CSS v3, Lucide Icons, Recharts (`http://127.0.0.1:5173`)
 - **Database:** MySQL 8.0 (`sprintflow_db`, 10 tables)
 
@@ -37,7 +37,7 @@ mysql -u root -p < database\sprintflow_ai_mysql_import.sql
 Edit `backend/.env` (see `backend/.env.example`) and set your MySQL credentials (`DB_PASSWORD`) and `GEMINI_API_KEY`.
 Confirm `frontend/.env` has:
 ```env
-VITE_API_BASE=http://127.0.0.1:8002
+VITE_API_BASE=http://127.0.0.1:8001
 ```
 
 ### 3. One-Click Dev Launch
@@ -47,9 +47,9 @@ From the project root:
 ```
 Or run manually in two terminals:
 ```powershell
-# Terminal 1 (Backend on port 8002)
+# Terminal 1 (Backend on port 8001)
 cd backend
-.\venv\Scripts\python.exe -m uvicorn main:app --reload --host 127.0.0.1 --port 8002
+.\venv\Scripts\python.exe -m uvicorn main:app --reload --host 127.0.0.1 --port 8001
 
 # Terminal 2 (Frontend on port 5173)
 cd frontend

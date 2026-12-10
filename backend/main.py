@@ -1,6 +1,6 @@
 """SprintFlow AI — FastAPI backend.
 
-Run (Windows):  backend\\venv\\Scripts\\python.exe -m uvicorn main:app --reload --host 127.0.0.1 --port 8002
+Run (Windows):  backend\\venv\\Scripts\\python.exe -m uvicorn main:app --reload --host 127.0.0.1 --port 8001
 """
 from __future__ import annotations
 
@@ -470,7 +470,7 @@ def _find_active_org(code: str) -> dict:
 
 @app.post("/onboarding/account-type")
 def onboarding_account_type(body: AccountTypeIn, request: Request, user: dict = Depends(get_current_user)):
-    if user["role"] != "PENDING" or user["onboarding_step"] not in ("SELECT_TYPE", "ORG_DETAILS"):
+    if user["role"] != "PENDING" or user["onboarding_step"] == "COMPLETED":
         raise HTTPException(409, "Account type has already been chosen")
     if body.account_type == "ORGANIZATION":
         execute("UPDATE users SET onboarding_step = 'ORG_DETAILS' WHERE id = %s", (user["id"],))
@@ -497,7 +497,7 @@ def org_code_available(code: str = Query(min_length=1, max_length=32), _: dict =
 
 @app.post("/onboarding/organization")
 def onboarding_organization(body: OrganizationIn, request: Request, user: dict = Depends(get_current_user)):
-    if user["onboarding_step"] != "ORG_DETAILS":
+    if user["onboarding_step"] not in ("ORG_DETAILS", "SELECT_ROLE"):
         raise HTTPException(409, "Organization details are not expected at this onboarding step")
     code = body.org_code.strip().upper()
     if not ORG_CODE_RE.match(code):
@@ -522,7 +522,7 @@ def onboarding_organization(body: OrganizationIn, request: Request, user: dict =
 
 @app.post("/onboarding/join-organization")
 def onboarding_join(body: JoinOrgIn, request: Request, user: dict = Depends(get_current_user)):
-    if user["onboarding_step"] != "ORG_DETAILS":
+    if user["onboarding_step"] not in ("ORG_DETAILS", "SELECT_ROLE"):
         raise HTTPException(409, "Joining an organization is not expected at this onboarding step")
     org = _find_active_org(body.org_code)
     execute(
@@ -547,6 +547,20 @@ def onboarding_role(body: RoleIn, request: Request, user: dict = Depends(get_cur
         (body.role, specialty, user["id"]),
     )
     log_security(user["id"], "ONBOARDING_COMPLETED", client_ip(request), f"role={body.role}")
+    return auth_response(user["id"])
+
+
+@app.post("/onboarding/back")
+def onboarding_back(user: dict = Depends(get_current_user)):
+    if user["onboarding_step"] == "COMPLETED":
+        raise HTTPException(409, "Onboarding is already completed")
+    if user["onboarding_step"] == "SELECT_ROLE":
+        execute(
+            "UPDATE users SET onboarding_step = 'ORG_DETAILS', organization_id = NULL, company_name = NULL WHERE id = %s",
+            (user["id"],),
+        )
+    elif user["onboarding_step"] == "ORG_DETAILS":
+        execute("UPDATE users SET onboarding_step = 'SELECT_TYPE' WHERE id = %s", (user["id"],))
     return auth_response(user["id"])
 
 
@@ -663,6 +677,7 @@ def run_analysis(
            model_used=model_used, pii=redaction.count, human_gate=result.scope_creep_detected, latency_ms=latency,
            status="FALLBACK" if model_used == ai_service.LOCAL_FALLBACK_MODEL else "SUCCESS",
            notes=f"Extracted {len(result.tasks)} tasks" + (", 1 scope alert" if alert_payload else ""))
+    _digest_cache.pop(project["id"], None)
 
     return {
         "voice_note_id": voice_note_id,
@@ -833,6 +848,7 @@ def pm_create_task(project_id: int, body: TaskIn, user: dict = Depends(PM_ONLY))
         (project_id, body.assigned_dev_id, body.title.strip(), body.description, body.role_tag, round(body.estimated_hours, 2),
          body.priority, int(body.is_client_visible)),
     )
+    _digest_cache.pop(project_id, None)
     return serialize_task(fetch_one(TASK_SELECT + " WHERE t.id = %s", (task_id,)) or {})
 
 
@@ -870,13 +886,15 @@ def pm_patch_task(task_id: int, body: TaskPatchPM, user: dict = Depends(PM_ONLY)
     if updates:
         set_clause = ", ".join(f"{k} = %s" for k in updates)  # keys come from a fixed allow-list above
         execute(f"UPDATE sprint_tasks SET {set_clause} WHERE id = %s", (*updates.values(), task_id))
+        _digest_cache.pop(task["project_id"], None)
     return _org_task(task_id, user)
 
 
 @app.delete("/tasks/{task_id}")
 def pm_delete_task(task_id: int, user: dict = Depends(PM_ONLY)):
-    _org_task(task_id, user)
+    task = _org_task(task_id, user)
     execute("DELETE FROM sprint_tasks WHERE id = %s", (task_id,))
+    _digest_cache.pop(task["project_id"], None)
     return {"deleted": task_id}
 
 
@@ -1033,6 +1051,7 @@ def pm_withdraw_alert(alert_id: int, user: dict = Depends(PM_ONLY)):
         cur.execute("UPDATE scope_alerts SET approval_status = 'REJECTED', resolved_at = NOW(), approved_by_pm_id = %s WHERE id = %s", (user["id"], alert_id))
         cur.execute("DELETE FROM sprint_tasks WHERE scope_alert_id = %s", (alert_id,))
     refresh_contract_status(alert["project_id"])
+    _digest_cache.pop(alert["project_id"], None)
     return {"id": alert_id, "approval_status": "REJECTED"}
 
 
@@ -1255,6 +1274,7 @@ def dev_patch_task(task_id: int, body: TaskPatchDev, user: dict = Depends(DEV_ON
     if updates:
         set_clause = ", ".join(f"{k} = %s" for k in updates)  # fixed allow-list keys
         execute(f"UPDATE sprint_tasks SET {set_clause} WHERE id = %s", (*updates.values(), task_id))
+        _digest_cache.pop(task["project_id"], None)
     return _org_task(task_id, user)
 
 
@@ -1269,6 +1289,7 @@ def dev_standup_note(project_id: int, body: StandupNoteIn, request: Request, use
         "INSERT INTO voice_notes (project_id, uploaded_by, source_channel, raw_notes, guardrail_status) VALUES (%s, %s, 'DEV_STANDUP', %s, 'PASSED')",
         (project_id, user["id"], text),
     )
+    _digest_cache.pop(project_id, None)
     return {"id": note_id, "raw_notes": text}
 
 
@@ -1375,6 +1396,7 @@ def client_decision(alert_id: int, body: ClientDecisionIn, request: Request, use
             cur.execute("UPDATE scope_alerts SET approval_status = 'REJECTED', resolved_at = NOW() WHERE id = %s", (alert_id,))
             cur.execute("DELETE FROM sprint_tasks WHERE scope_alert_id = %s", (alert_id,))
     refresh_contract_status(alert["project_id"])
+    _digest_cache.pop(alert["project_id"], None)
     log_security(user["id"], f"CHANGE_REQUEST_{'APPROVED' if body.decision == 'APPROVE' else 'DECLINED'}", client_ip(request), f"alert_id={alert_id}")
     return {"id": alert_id, "approval_status": "APPROVED" if body.decision == "APPROVE" else "REJECTED"}
 
@@ -1404,10 +1426,32 @@ def client_voice_note(
     return {"id": note_id, "has_audio": bool(audio_path), "status": "PENDING_PM_REVIEW"}
 
 
+@app.get("/client/voice-notes/{note_id}/audio")
+def client_voice_note_audio(note_id: int, user: dict = Depends(CLIENT_ONLY)):
+    note = fetch_one(
+        """SELECT v.* FROM voice_notes v JOIN projects p ON p.id = v.project_id
+           WHERE v.id = %s AND v.uploaded_by = %s AND p.client_id = %s AND v.source_channel = 'CLIENT_PORTAL'""",
+        (note_id, user["id"], user["id"]),
+    )
+    if not note:
+        raise HTTPException(404, "Voice note not found")
+    if not note["audio_file_path"]:
+        raise HTTPException(404, "This note has no audio")
+    path = (BASE_DIR / note["audio_file_path"]).resolve()
+    if UPLOAD_DIR.resolve() not in path.parents or not path.exists():
+        raise HTTPException(404, "Audio file missing")
+    ext = path.suffix.lstrip(".").lower()
+    return FileResponse(path, media_type=guardrails.AUDIO_EXTENSIONS.get(ext, "application/octet-stream"))
+
+
 @app.post("/client/projects/{project_id}/meetings", status_code=201)
 def client_meeting(project_id: int, body: MeetingRequestIn, user: dict = Depends(CLIENT_ONLY)):
     project = get_client_project(project_id, user)
-    when = body.requested_datetime.replace(tzinfo=None)
+    when = (
+        body.requested_datetime.astimezone().replace(tzinfo=None)
+        if body.requested_datetime.tzinfo is not None
+        else body.requested_datetime
+    )
     if when < datetime.now():
         raise HTTPException(422, "Please choose a future date and time")
     meeting_id = execute(

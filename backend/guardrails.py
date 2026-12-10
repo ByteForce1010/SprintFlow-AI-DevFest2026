@@ -41,9 +41,9 @@ def detect_prompt_injection(*texts: str | None) -> InjectionResult:
 # ---------------------------------------------------------------------------
 _PII_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("EMAIL", re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")),
-    ("CARD", re.compile(r"(?<!\d)(?:\d[ -]?){12,15}\d(?!\d)")),
-    ("NIC", re.compile(r"(?<![\dA-Za-z])(?:\d{9}[VvXx]|\d{12})(?![\dA-Za-z])")),
     ("PHONE", re.compile(r"(?<![\d+])(?:\+94|0094|0)[\s-]?7\d[\s-]?\d{3}[\s-]?\d{4}(?!\d)")),
+    ("NIC", re.compile(r"(?<![\dA-Za-z])(?:\d{9}[VvXx]|\d{12})(?![\dA-Za-z])")),
+    ("CARD", re.compile(r"(?<!\d)(?:\d[ -]?){12,15}\d(?!\d)")),
 ]
 
 

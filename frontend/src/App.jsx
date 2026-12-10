@@ -24,20 +24,19 @@ function GuestOnly({ children }) {
   return children
 }
 
+const STEP_ORDER = { SELECT_TYPE: 0, ORG_DETAILS: 1, SELECT_ROLE: 2 }
+
 function OnboardingGuard({ expectedStep, children }) {
   const { user, loading } = useAuth()
   if (loading) return <FullscreenLoader />
   if (!user) return <Navigate to="/auth" replace />
   const expectedDestination = getDestinationForUser(user)
-  const stepToRoute = {
-    SELECT_TYPE: '/onboarding/account-type',
-    ORG_DETAILS: '/onboarding/organization',
-    SELECT_ROLE: '/onboarding/role',
-  }
-  if (user.onboarding_step !== expectedStep) {
+  if (user.onboarding_step === 'COMPLETED' || !(expectedStep in STEP_ORDER)) {
     return <Navigate to={expectedDestination} replace />
   }
-  if (!stepToRoute[expectedStep]) {
+  const currentRank = STEP_ORDER[user.onboarding_step] ?? 0
+  const targetRank = STEP_ORDER[expectedStep]
+  if (targetRank > currentRank) {
     return <Navigate to={expectedDestination} replace />
   }
   return children

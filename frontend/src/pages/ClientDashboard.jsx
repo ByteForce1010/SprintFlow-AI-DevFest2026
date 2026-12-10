@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
+  ArrowLeft,
   Building2,
   Calendar,
   CheckCircle2,
@@ -19,10 +21,14 @@ import {
 import { apiRequest } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import {
+  AuthorizedAudioPlayer,
+  DashboardSkeleton,
   EmptyStateCard,
   formatDate,
   formatDateTime,
   formatHours,
+  PageBackdrop,
+  Spinner,
   SprintFlowLogo,
   StatusBadge,
   Toast,
@@ -30,12 +36,14 @@ import {
 
 export default function ClientDashboard() {
   const { user, applyAuthPayload, logout } = useAuth()
+  const navigate = useNavigate()
   const [projectsPayload, setProjectsPayload] = useState(null)
   const [selectedProjectId, setSelectedProjectId] = useState(null)
   const [dashboard, setDashboard] = useState(null)
   const [loading, setLoading] = useState(true)
   const [toast, setToast] = useState(null)
   const [expandedQuoteId, setExpandedQuoteId] = useState(null)
+  const [decidingAlertId, setDecidingAlertId] = useState(null)
 
   // Organization link form (when client has no projects yet)
   const [linkForm, setLinkForm] = useState({ org_code: '', company_name: user?.company_name || '' })
@@ -110,6 +118,7 @@ export default function ClientDashboard() {
   }
 
   async function handleQuoteDecision(alertId, decision) {
+    setDecidingAlertId(alertId)
     try {
       await apiRequest(`/client/alerts/${alertId}/decision`, {
         method: 'POST',
@@ -123,6 +132,8 @@ export default function ClientDashboard() {
       await loadClientData()
     } catch (err) {
       showToast(err.message, 'error')
+    } finally {
+      setDecidingAlertId(null)
     }
   }
 
@@ -211,11 +222,25 @@ export default function ClientDashboard() {
   const org = projectsPayload?.organization || user?.organization
 
   return (
-    <div className="min-h-screen flex flex-col">
-      {/* Clean Client-Only Header */}
-      <header className="sticky top-0 z-30 bg-[#10122A]/95 backdrop-blur-md border-b border-[#25284D] px-5 lg:px-10 py-4">
+    <div className="relative min-h-screen flex flex-col">
+      <PageBackdrop image="/images/bg-client.png" />
+
+      {/* Clean Glass Client Header */}
+      <header className="sticky top-0 z-30 glass-header border-b px-5 lg:px-10 py-4">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3 sm:gap-4">
+            <button
+              type="button"
+              onClick={() => {
+                logout()
+                navigate('/auth')
+              }}
+              title="Back to Sign In"
+              className="sf-btn-secondary py-2 px-3 text-xs"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              Back
+            </button>
             <SprintFlowLogo />
             {org?.name && (
               <div className="hidden md:flex items-center gap-2.5 rounded-xl bg-gradient-to-b from-[#1A1D3D] to-[#141632] border border-[#2B2F5E] px-3 py-1.5 shadow-sm">
@@ -256,7 +281,7 @@ export default function ClientDashboard() {
               </p>
             </div>
 
-            <button type="button" onClick={logout} className="sf-btn-secondary py-2 px-3 text-xs">
+            <button type="button" onClick={() => logout()} className="sf-btn-secondary py-2 px-3 text-xs">
               <LogOut className="w-3.5 h-3.5" />
               Sign Out
             </button>
@@ -264,9 +289,9 @@ export default function ClientDashboard() {
         </div>
       </header>
 
-      <main className="flex-1 max-w-7xl w-full mx-auto p-5 lg:p-8 space-y-6">
+      <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto p-5 lg:p-8 space-y-6">
         {loading ? (
-          <div className="sf-card p-10 text-center text-slate-400">Loading Client Portal...</div>
+          <DashboardSkeleton cards={3} />
         ) : !dashboard ? (
           <div className="max-w-2xl mx-auto space-y-6">
             <EmptyStateCard
@@ -333,34 +358,34 @@ export default function ClientDashboard() {
               <StatusBadge status={dashboard.kpis.contract_status} />
             </div>
 
-            {/* Top 3 Client KPI Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="rounded-2xl bg-gradient-to-br from-emerald-500/20 via-[#171936] to-[#171936] border border-emerald-500/35 p-5">
+            {/* Top 3 Glass Client KPI Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sf-fade-in">
+              <div className="glass-card p-5 bg-gradient-to-br from-emerald-500/20 via-transparent to-transparent border-emerald-400/30">
                 <p className="text-xs font-semibold uppercase tracking-wider text-emerald-300">
                   Overall Project Progress
                 </p>
-                <p className="text-3xl font-extrabold text-white mt-2">{dashboard.kpis.progress_pct}%</p>
-                <p className="text-xs text-slate-400 mt-1">
+                <p className="text-3xl font-extrabold text-white mt-2 tabular-nums">{dashboard.kpis.progress_pct}%</p>
+                <p className="text-xs text-slate-300/80 mt-1 tabular-nums">
                   {dashboard.kpis.completed_count} of {dashboard.kpis.total_count} visible deliverables completed
                 </p>
               </div>
 
-              <div className="rounded-2xl bg-gradient-to-br from-indigo-500/20 via-[#171936] to-[#171936] border border-indigo-500/35 p-5">
+              <div className="glass-card p-5 bg-gradient-to-br from-indigo-500/20 via-transparent to-transparent border-indigo-400/30">
                 <p className="text-xs font-semibold uppercase tracking-wider text-indigo-300">Contract Status</p>
                 <div className="mt-2">
                   <StatusBadge status={dashboard.kpis.contract_status} />
                 </div>
-                <p className="text-xs text-slate-400 mt-2">
-                  Target Deadline: <strong className="text-slate-200">{formatDate(dashboard.kpis.target_deadline)}</strong>
+                <p className="text-xs text-slate-300/80 mt-2">
+                  Target Deadline: <strong className="text-slate-100">{formatDate(dashboard.kpis.target_deadline)}</strong>
                 </p>
               </div>
 
-              <div className="rounded-2xl bg-gradient-to-br from-amber-500/20 via-[#171936] to-[#171936] border border-amber-500/35 p-5">
+              <div className="glass-scope-alert rounded-2xl p-5">
                 <p className="text-xs font-semibold uppercase tracking-wider text-amber-300">
                   Pending Change Requests
                 </p>
-                <p className="text-3xl font-extrabold text-white mt-2">{dashboard.kpis.pending_cr_count}</p>
-                <p className="text-xs text-amber-200/85 mt-1">
+                <p className="text-3xl font-extrabold text-white mt-2 tabular-nums">{dashboard.kpis.pending_cr_count}</p>
+                <p className="text-xs text-amber-200/85 mt-1 tabular-nums">
                   +{formatHours(dashboard.kpis.pending_cr_hours)} awaiting your approval
                 </p>
               </div>
@@ -378,18 +403,16 @@ export default function ClientDashboard() {
                   return (
                     <div
                       key={phase}
-                      className={`rounded-xl border p-3.5 flex items-center gap-3 ${
-                        current
-                          ? 'bg-emerald-500/15 border-emerald-400/50 text-white'
-                          : done
-                          ? 'bg-indigo-500/15 border-indigo-500/35 text-indigo-200'
-                          : 'bg-[#10122A] border-[#262952] text-slate-500'
-                      }`}
+                      className={`rounded-xl border p-3.5 flex items-center gap-3 ${current
+                        ? 'bg-emerald-500/20 border-emerald-400/55 text-white backdrop-blur-md'
+                        : done
+                          ? 'bg-indigo-500/15 border-indigo-400/40 text-indigo-100 backdrop-blur-md'
+                          : 'glass-subcard text-slate-400'
+                        }`}
                     >
                       <CheckCircle2
-                        className={`w-5 h-5 shrink-0 ${
-                          current ? 'text-emerald-400' : done ? 'text-indigo-400' : 'text-slate-600'
-                        }`}
+                        className={`w-5 h-5 shrink-0 ${current ? 'text-emerald-400' : done ? 'text-indigo-400' : 'text-slate-600'
+                          }`}
                       />
                       <div>
                         <p className="text-xs font-bold">{phase}</p>
@@ -413,11 +436,10 @@ export default function ClientDashboard() {
                     return (
                       <div
                         key={q.id}
-                        className={`rounded-2xl border p-5 space-y-3 ${
-                          q.approval_status === 'SENT_TO_CLIENT'
-                            ? 'bg-[#1E1A2E] border-amber-500/50 shadow-glow-amber'
-                            : 'bg-[#10122A] border-[#262952]'
-                        }`}
+                        className={`rounded-2xl p-5 space-y-3 ${q.approval_status === 'SENT_TO_CLIENT'
+                          ? 'glass-scope-alert'
+                          : 'glass-subcard'
+                          }`}
                       >
                         <div className="flex flex-wrap items-start justify-between gap-4">
                           <div>
@@ -445,14 +467,16 @@ export default function ClientDashboard() {
                               <>
                                 <button
                                   type="button"
+                                  disabled={decidingAlertId === q.id}
                                   onClick={() => handleQuoteDecision(q.id, 'APPROVE')}
-                                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-3.5 py-2 text-xs font-semibold text-white hover:brightness-110"
+                                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-3.5 py-2 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
-                                  <CheckCircle2 className="w-4 h-4" />
-                                  Approve Quote &amp; Add to Sprint
+                                  {decidingAlertId === q.id ? <Spinner className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />}
+                                  {decidingAlertId === q.id ? 'Processing...' : 'Approve Quote & Add to Sprint'}
                                 </button>
                                 <button
                                   type="button"
+                                  disabled={decidingAlertId === q.id}
                                   onClick={() => handleQuoteDecision(q.id, 'DECLINE')}
                                   className="sf-btn-secondary py-2 px-3 text-xs text-rose-300 hover:border-rose-500/40"
                                 >
@@ -465,7 +489,7 @@ export default function ClientDashboard() {
                         </div>
 
                         {expanded && q.drafted_client_email && (
-                          <pre className="rounded-xl bg-[#0C0D1E] border border-[#262952] p-4 text-xs text-slate-200 whitespace-pre-wrap font-sans leading-relaxed">
+                          <pre className="rounded-xl glass-subcard p-4 text-xs text-slate-200 whitespace-pre-wrap font-sans leading-relaxed">
                             {q.drafted_client_email}
                           </pre>
                         )}
@@ -485,7 +509,7 @@ export default function ClientDashboard() {
                   {dashboard.scope_items.map((item) => (
                     <li
                       key={item.id}
-                      className="flex items-center gap-3 rounded-xl bg-[#10122A] border border-[#262952] px-3.5 py-2.5 text-sm"
+                      className="flex items-center gap-3 rounded-xl glass-subcard px-3.5 py-2.5 text-sm"
                     >
                       <CheckCircle2
                         className={`w-4 h-4 shrink-0 ${item.is_completed ? 'text-emerald-400' : 'text-slate-600'}`}
@@ -508,19 +532,18 @@ export default function ClientDashboard() {
                       d.status === 'DONE' ? 'Completed' : d.status === 'IN_PROGRESS' ? 'In Progress' : 'Scheduled'
                     const pct = d.status === 'DONE' ? 100 : d.completion_pct
                     return (
-                      <div key={d.id} className="rounded-xl bg-[#10122A] border border-[#262952] p-4 space-y-2">
+                      <div key={d.id} className="rounded-xl glass-subcard p-4 space-y-2">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <p className="text-sm font-semibold text-white">{d.title}</p>
                           <div className="flex items-center gap-2">
                             <span className="text-xs text-slate-400">{formatHours(d.estimated_hours)}</span>
                             <span
-                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                                d.status === 'DONE'
-                                  ? 'bg-emerald-500/15 text-emerald-300'
-                                  : d.status === 'IN_PROGRESS'
+                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${d.status === 'DONE'
+                                ? 'bg-emerald-500/15 text-emerald-300'
+                                : d.status === 'IN_PROGRESS'
                                   ? 'bg-sky-500/15 text-sky-300'
                                   : 'bg-slate-500/15 text-slate-300'
-                              }`}
+                                }`}
                             >
                               {statusLabel}
                             </span>
@@ -579,7 +602,16 @@ export default function ClientDashboard() {
                         type="file"
                         accept=".mp3,.wav,.webm,.ogg,.m4a,audio/*"
                         className="hidden"
-                        onChange={(e) => setAudioBlobFile(e.target.files?.[0] || null)}
+                        onChange={(e) => {
+                          const f = e.target.files?.[0] || null
+                          e.target.value = ''
+                          if (!f) return
+                          if (f.size > 10 * 1024 * 1024) {
+                            showToast('Audio file exceeds the 10 MB limit.', 'error')
+                            return
+                          }
+                          setAudioBlobFile(f)
+                        }}
                       />
                     </label>
                   </div>
@@ -620,21 +652,20 @@ export default function ClientDashboard() {
                       Your Submitted Requests
                     </h3>
                     {dashboard.voice_notes.map((vn) => (
-                      <div key={vn.id} className="rounded-xl bg-[#10122A] border border-[#262952] p-3 text-xs space-y-1">
+                      <div key={vn.id} className="rounded-xl glass-subcard p-3 text-xs space-y-1">
                         <div className="flex items-center justify-between">
                           <span className="text-slate-400">{formatDateTime(vn.created_at)}</span>
                           <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                              vn.ai_processed
-                                ? 'bg-emerald-500/15 text-emerald-300'
-                                : 'bg-amber-500/15 text-amber-300'
-                            }`}
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${vn.ai_processed
+                              ? 'bg-emerald-500/15 text-emerald-300'
+                              : 'bg-amber-500/15 text-amber-300'
+                              }`}
                           >
                             {vn.ai_processed ? 'Reviewed' : 'Pending PM Review'}
                           </span>
                         </div>
                         {vn.raw_notes && <p className="text-slate-200">{vn.raw_notes}</p>}
-                        {vn.has_audio && <p className="text-indigo-300">Audio recording attached</p>}
+                        {vn.has_audio && <AuthorizedAudioPlayer path={`/client/voice-notes/${vn.id}/audio`} />}
                       </div>
                     ))}
                   </div>
@@ -704,7 +735,7 @@ export default function ClientDashboard() {
                       Scheduled &amp; Requested Meetings
                     </h3>
                     {dashboard.meetings.map((m) => (
-                      <div key={m.id} className="rounded-xl bg-[#10122A] border border-[#262952] p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div key={m.id} className="rounded-xl glass-subcard p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                         <div>
                           <p className="font-semibold text-white">{m.topic}</p>
                           <p className="text-slate-400 mt-0.5">{formatDateTime(m.requested_datetime)}</p>

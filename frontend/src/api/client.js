@@ -1,4 +1,4 @@
-export const API_BASE = (import.meta.env.VITE_API_BASE || 'http://127.0.0.1:8002').replace(/\/$/, '')
+export const API_BASE = (import.meta.env.VITE_API_BASE || 'http://127.0.0.1:8001').replace(/\/$/, '')
 
 const TOKEN_KEY = 'sprintflow_access_token'
 const USER_KEY = 'sprintflow_user'
@@ -70,6 +70,9 @@ export async function apiRequest(path, { method = 'GET', body, isFormData = fals
   }
 
   if (!res.ok) {
+    if (res.status === 401 && authToken && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('sprintflow:unauthorized'))
+    }
     const detail =
       (data && typeof data === 'object' && (data.detail || data.message)) ||
       (typeof data === 'string' && data) ||

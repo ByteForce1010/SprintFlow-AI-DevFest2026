@@ -1,9 +1,9 @@
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, Building2, LogOut, ShieldAlert, UserCheck } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Building2, LogOut, ShieldAlert, UserCheck } from 'lucide-react'
 import { apiRequest } from '../../api/client'
 import { getDestinationForUser, useAuth } from '../../context/AuthContext'
-import { SprintFlowLogo } from '../../components/UiPrimitives'
+import { PageBackdrop, Spinner, SprintFlowLogo } from '../../components/UiPrimitives'
 
 export default function SelectAccountType() {
   const navigate = useNavigate()
@@ -32,7 +32,9 @@ export default function SelectAccountType() {
         body: payload,
       })
       const updatedUser = applyAuthPayload(data)
-      navigate(getDestinationForUser(updatedUser), { replace: true })
+      navigate(getDestinationForUser(updatedUser), {
+        replace: updatedUser.onboarding_step === 'COMPLETED',
+      })
     } catch (err) {
       setError(err.message || 'Could not save account type')
     } finally {
@@ -40,11 +42,27 @@ export default function SelectAccountType() {
     }
   }
 
+  function handleBackToAuth() {
+    logout()
+    navigate('/auth')
+  }
+
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4 lg:p-8">
-      <div className="w-full max-w-4xl">
-        <div className="flex items-center justify-between mb-6">
-          <SprintFlowLogo />
+    <div className="relative min-h-screen flex flex-col items-center justify-center p-4 lg:p-8">
+      <PageBackdrop image="/images/bg-auth.png" />
+      <div className="relative z-10 w-full max-w-4xl sf-fade-in">
+        <div className="flex items-center justify-between gap-3 mb-6">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={handleBackToAuth}
+              className="sf-btn-secondary py-1.5 px-3 text-xs"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              Back
+            </button>
+            <SprintFlowLogo />
+          </div>
           <div className="flex items-center gap-3">
             <span className="text-xs text-slate-400 hidden sm:inline">Signed in as {user?.email}</span>
             <button type="button" onClick={logout} className="sf-btn-secondary py-1.5 px-3 text-xs">
@@ -83,10 +101,10 @@ export default function SelectAccountType() {
             {/* Organization Card */}
             <div
               onClick={() => setSelected('ORGANIZATION')}
-              className={`cursor-pointer rounded-2xl p-6 border transition-all flex flex-col justify-between ${
+              className={`cursor-pointer rounded-2xl p-6 border backdrop-blur-xl transition-all flex flex-col justify-between ${
                 selected === 'ORGANIZATION'
-                  ? 'bg-[#1D2047] border-indigo-500 shadow-glow'
-                  : 'bg-[#12142E] border-[#262952] hover:border-indigo-500/40'
+                  ? 'bg-indigo-500/15 border-indigo-400/70 shadow-glow'
+                  : 'glass-subcard hover:border-indigo-400/40'
               }`}
             >
               <div>
@@ -108,6 +126,7 @@ export default function SelectAccountType() {
                 }}
                 className="sf-btn-primary w-full mt-6"
               >
+                {submitting && selected === 'ORGANIZATION' ? <Spinner /> : null}
                 Continue as Organization
                 <ArrowRight className="w-4 h-4" />
               </button>
@@ -116,10 +135,10 @@ export default function SelectAccountType() {
             {/* Client Card */}
             <div
               onClick={() => setSelected('CLIENT')}
-              className={`cursor-pointer rounded-2xl p-6 border transition-all flex flex-col justify-between ${
+              className={`cursor-pointer rounded-2xl p-6 border backdrop-blur-xl transition-all flex flex-col justify-between ${
                 selected === 'CLIENT'
-                  ? 'bg-[#122634] border-emerald-500 shadow-[0_0_28px_rgba(16,185,129,0.18)]'
-                  : 'bg-[#12142E] border-[#262952] hover:border-emerald-500/40'
+                  ? 'bg-emerald-500/15 border-emerald-400/70 shadow-[0_0_28px_rgba(16,185,129,0.2)]'
+                  : 'glass-subcard hover:border-emerald-400/40'
               }`}
             >
               <div>

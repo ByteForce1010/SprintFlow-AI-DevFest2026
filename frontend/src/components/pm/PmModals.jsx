@@ -178,9 +178,9 @@ export function CreateProjectModal({ open, onClose, clients, onCreated, showToas
         </div>
 
         {/* Live Baseline Scope Preview */}
-        <div className="lg:col-span-5 flex flex-col justify-between rounded-2xl bg-[#10122A] border border-[#262952] p-5">
+        <div className="lg:col-span-5 flex flex-col justify-between rounded-2xl glass-subcard p-5">
           <div>
-            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#262952]">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/10">
               <span className="text-xs font-semibold uppercase tracking-wider text-indigo-300">
                 Baseline Scope Preview
               </span>
@@ -230,7 +230,7 @@ export function CreateProjectModal({ open, onClose, clients, onCreated, showToas
             </div>
           </div>
 
-          <div className="mt-6 pt-4 border-t border-[#262952] flex justify-end gap-2">
+          <div className="mt-6 pt-4 border-t border-white/10 flex justify-end gap-2">
             <button type="button" onClick={onClose} className="sf-btn-secondary">
               Cancel
             </button>

@@ -18,8 +18,8 @@ import {
   Volume2,
   XCircle,
 } from 'lucide-react'
-import { apiRequest, fetchAuthorizedBlobUrl } from '../../api/client'
-import { formatDateTime, formatHours, GuardrailsBadge, StatusBadge } from '../UiPrimitives'
+import { apiRequest } from '../../api/client'
+import { AuthorizedAudioPlayer, formatDateTime, formatHours, GuardrailsBadge, Spinner, StatusBadge } from '../UiPrimitives'
 
 export function PmAiAnalysisTab({ project, onAnalysisComplete, onOpenAlerts, showToast }) {
   const [notes, setNotes] = useState('')
@@ -109,11 +109,10 @@ export function PmAiAnalysisTab({ project, onAnalysisComplete, onOpenAlerts, sho
                 setDragOver(false)
                 handleFile(e.dataTransfer.files?.[0])
               }}
-              className={`rounded-2xl border-2 border-dashed p-6 text-center transition ${
-                dragOver
-                  ? 'border-indigo-400 bg-indigo-500/15'
-                  : 'border-[#2E3263] bg-[#10122A] hover:border-indigo-500/50'
-              }`}
+              className={`rounded-2xl border-2 border-dashed p-6 text-center transition ${dragOver
+                ? 'border-indigo-400 bg-indigo-500/15'
+                : 'border-white/15 glass-subcard hover:border-indigo-400/50'
+                }`}
             >
               <FileAudio className="w-9 h-9 text-indigo-400 mx-auto mb-3" />
               {audioFile ? (
@@ -191,7 +190,7 @@ export function PmAiAnalysisTab({ project, onAnalysisComplete, onOpenAlerts, sho
             )}
           </div>
 
-          <div className="rounded-xl bg-[#10122A] border border-[#262952] p-4 text-sm text-slate-200">
+          <div className="rounded-xl glass-subcard p-4 text-sm text-slate-200">
             {result.transcript_summary}
           </div>
 
@@ -199,11 +198,10 @@ export function PmAiAnalysisTab({ project, onAnalysisComplete, onOpenAlerts, sho
             {result.tasks?.map((t, idx) => (
               <div
                 key={idx}
-                className={`rounded-xl border p-4 ${
-                  t.is_scope_creep
-                    ? 'bg-amber-500/10 border-amber-500/45 shadow-glow-amber'
-                    : 'bg-[#10122A] border-[#262952]'
-                }`}
+                className={`rounded-xl border p-4 ${t.is_scope_creep
+                  ? 'glass-scope-alert'
+                  : 'glass-subcard'
+                  }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-indigo-300">{t.role_tag}</span>
@@ -225,38 +223,11 @@ export function PmAiAnalysisTab({ project, onAnalysisComplete, onOpenAlerts, sho
   )
 }
 
-function AuthorizedAudioPlayer({ noteId }) {
-  const [url, setUrl] = useState('')
-  const [err, setErr] = useState('')
-
-  useEffect(() => {
-    let active = true
-    let objUrl = ''
-    fetchAuthorizedBlobUrl(`/pm/voice-notes/${noteId}/audio`)
-      .then((u) => {
-        if (!active) {
-          URL.revokeObjectURL(u)
-          return
-        }
-        objUrl = u
-        setUrl(u)
-      })
-      .catch(() => setErr('Audio preview unavailable'))
-    return () => {
-      active = false
-      if (objUrl) URL.revokeObjectURL(objUrl)
-    }
-  }, [noteId])
-
-  if (err) return <span className="text-xs text-slate-500">{err}</span>
-  if (!url) return <span className="text-xs text-slate-400">Loading audio...</span>
-  return <audio controls src={url} className="h-9 w-full max-w-sm mt-2" />
-}
-
 export function PmInboxTab({ project, onChanged, showToast }) {
   const [inbox, setInbox] = useState({ voice_notes: [], meetings: [] })
   const [loading, setLoading] = useState(true)
   const [processingId, setProcessingId] = useState(null)
+  const [busyMeetingId, setBusyMeetingId] = useState(null)
   const [meetingLinks, setMeetingLinks] = useState({})
 
   async function loadInbox() {
@@ -291,6 +262,7 @@ export function PmInboxTab({ project, onChanged, showToast }) {
 
   async function handleMeeting(meetingId, action) {
     const link = meetingLinks[meetingId] || 'https://meet.google.com/sprintflow-sync'
+    setBusyMeetingId(meetingId)
     try {
       await apiRequest(`/pm/meetings/${meetingId}`, {
         method: 'PATCH',
@@ -301,6 +273,8 @@ export function PmInboxTab({ project, onChanged, showToast }) {
       onChanged()
     } catch (err) {
       showToast(err.message, 'error')
+    } finally {
+      setBusyMeetingId(null)
     }
   }
 
@@ -335,12 +309,12 @@ export function PmInboxTab({ project, onChanged, showToast }) {
               </div>
 
               {vn.raw_notes && (
-                <p className="text-sm text-slate-200 rounded-xl bg-[#10122A] border border-[#262952] p-3.5 leading-relaxed">
+                <p className="text-sm text-slate-200 rounded-xl glass-subcard p-3.5 leading-relaxed">
                   {vn.raw_notes}
                 </p>
               )}
 
-              {vn.has_audio && <AuthorizedAudioPlayer noteId={vn.id} />}
+              {vn.has_audio && <AuthorizedAudioPlayer path={`/pm/voice-notes/${vn.id}/audio`} />}
 
               {vn.transcript_summary && (
                 <p className="text-xs text-indigo-300">
@@ -402,14 +376,16 @@ export function PmInboxTab({ project, onChanged, showToast }) {
                   <div className="flex gap-2">
                     <button
                       type="button"
+                      disabled={busyMeetingId === m.id}
                       onClick={() => handleMeeting(m.id, 'CONFIRM')}
                       className="sf-btn-primary flex-1 py-2 text-xs"
                     >
-                      <Video className="w-3.5 h-3.5" />
-                      Confirm &amp; Send Link
+                      {busyMeetingId === m.id ? <Spinner className="w-3.5 h-3.5" /> : <Video className="w-3.5 h-3.5" />}
+                      {busyMeetingId === m.id ? 'Saving...' : 'Confirm & Send Link'}
                     </button>
                     <button
                       type="button"
+                      disabled={busyMeetingId === m.id}
                       onClick={() => handleMeeting(m.id, 'DECLINE')}
                       className="sf-btn-secondary py-2 px-3 text-xs text-rose-300 hover:border-rose-500/40"
                     >
@@ -442,6 +418,7 @@ export function PmInboxTab({ project, onChanged, showToast }) {
 export function PmScopeAlertsTab({ project, onOpenEmailModal, onChanged, showToast }) {
   const [data, setData] = useState({ client: null, alerts: [] })
   const [loading, setLoading] = useState(true)
+  const [withdrawingAlertId, setWithdrawingAlertId] = useState(null)
 
   async function loadAlerts() {
     setLoading(true)
@@ -460,6 +437,7 @@ export function PmScopeAlertsTab({ project, onOpenEmailModal, onChanged, showToa
   }, [project.id])
 
   async function handleWithdraw(alertId) {
+    setWithdrawingAlertId(alertId)
     try {
       await apiRequest(`/pm/alerts/${alertId}/withdraw`, { method: 'POST' })
       showToast('Scope alert withdrawn and blocked tasks removed.')
@@ -467,6 +445,8 @@ export function PmScopeAlertsTab({ project, onOpenEmailModal, onChanged, showToa
       onChanged()
     } catch (err) {
       showToast(err.message, 'error')
+    } finally {
+      setWithdrawingAlertId(null)
     }
   }
 
@@ -495,9 +475,8 @@ export function PmScopeAlertsTab({ project, onOpenEmailModal, onChanged, showToa
           {data.alerts.map((alert) => (
             <div
               key={alert.id}
-              className={`sf-card p-6 space-y-4 ${
-                alert.approval_status === 'PENDING_PM_REVIEW' ? 'border-amber-500/45 shadow-glow-amber' : ''
-              }`}
+              className={`p-6 space-y-4 ${alert.approval_status === 'PENDING_PM_REVIEW' ? 'glass-scope-alert rounded-2xl' : 'sf-card'
+                }`}
             >
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
@@ -533,20 +512,21 @@ export function PmScopeAlertsTab({ project, onOpenEmailModal, onChanged, showToa
                   {alert.approval_status === 'PENDING_PM_REVIEW' && (
                     <button
                       type="button"
+                      disabled={withdrawingAlertId === alert.id}
                       onClick={() => handleWithdraw(alert.id)}
                       className="sf-btn-secondary text-xs py-2 text-rose-300 hover:border-rose-500/40"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      Withdraw
+                      {withdrawingAlertId === alert.id ? <Spinner className="w-3.5 h-3.5" /> : <Trash2 className="w-3.5 h-3.5" />}
+                      {withdrawingAlertId === alert.id ? 'Withdrawing...' : 'Withdraw'}
                     </button>
                   )}
                 </div>
               </div>
 
               {alert.tasks?.length > 0 && (
-                <div className="pt-3 border-t border-[#262952] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                <div className="pt-3 border-t border-white/10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                   {alert.tasks.map((t) => (
-                    <div key={t.id} className="rounded-xl bg-[#10122A] border border-[#262952] px-3 py-2 text-xs flex items-center justify-between gap-2">
+                    <div key={t.id} className="rounded-xl glass-subcard px-3 py-2 text-xs flex items-center justify-between gap-2">
                       <span className="text-slate-200 truncate">{t.title}</span>
                       <span className="text-amber-300 font-semibold shrink-0">{formatHours(t.estimated_hours)}</span>
                     </div>
@@ -631,10 +611,10 @@ export function PmStandupTab({ project, showToast }) {
 
         {digest && (
           <div className="space-y-5">
-            <div className="rounded-xl bg-[#10122A] border border-[#262952] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="rounded-xl glass-subcard p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <p className="text-sm font-semibold text-white">{digest.summary}</p>
-                <p className="text-xs text-slate-400 mt-1">
+                <p className="text-xs text-slate-400 mt-1 tabular-nums">
                   Remaining Effort: <strong className="text-slate-200">{formatHours(digest.remaining_hours)}</strong> ·
                   Sprint Progress: <strong className="text-indigo-300">{digest.sprint_progress_pct}%</strong>
                 </p>
@@ -642,9 +622,9 @@ export function PmStandupTab({ project, showToast }) {
               <div className="w-full sm:w-56">
                 <div className="flex justify-between text-xs mb-1">
                   <span className="text-slate-400">Sprint Health</span>
-                  <span className="font-semibold text-emerald-300">{digest.sprint_health_pct}%</span>
+                  <span className="font-semibold text-emerald-300 tabular-nums">{digest.sprint_health_pct}%</span>
                 </div>
-                <div className="h-2 rounded-full bg-[#262952] overflow-hidden">
+                <div className="h-2 rounded-full bg-white/10 overflow-hidden">
                   <div
                     className="h-full bg-gradient-to-r from-emerald-500 to-indigo-500"
                     style={{ width: `${Math.min(100, digest.sprint_health_pct)}%` }}
@@ -654,7 +634,7 @@ export function PmStandupTab({ project, showToast }) {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="rounded-2xl bg-[#10122A] border border-[#262952] p-4">
+              <div className="rounded-2xl glass-subcard p-4">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-300 mb-3">
                   Today&apos;s Highlights
                 </h4>
@@ -667,7 +647,7 @@ export function PmStandupTab({ project, showToast }) {
                   ))}
                 </ul>
               </div>
-              <div className="rounded-2xl bg-[#10122A] border border-[#262952] p-4">
+              <div className="rounded-2xl glass-subcard p-4">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-sky-300 mb-3">Next Steps</h4>
                 <ul className="space-y-2 text-sm text-slate-200">
                   {digest.next_steps.map((item, i) => (
@@ -678,7 +658,7 @@ export function PmStandupTab({ project, showToast }) {
                   ))}
                 </ul>
               </div>
-              <div className="rounded-2xl bg-[#10122A] border border-amber-500/35 p-4">
+              <div className="rounded-2xl glass-scope-alert p-4">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-amber-300 mb-3">
                   Blockers / Scope Watchlist
                 </h4>
@@ -700,7 +680,7 @@ export function PmStandupTab({ project, showToast }) {
                 </h4>
                 <div className="space-y-2">
                   {digest.team_updates.map((u) => (
-                    <div key={u.id} className="rounded-xl bg-[#10122A] border border-[#262952] px-4 py-3 text-sm">
+                    <div key={u.id} className="rounded-xl glass-subcard px-4 py-3 text-sm">
                       <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
                         <span className="font-semibold text-sky-300">
                           {u.full_name} {u.specialty ? `(${u.specialty})` : ''}
@@ -739,19 +719,19 @@ export function PmAuditTab({ showToast }) {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="sf-card p-5">
           <p className="text-xs uppercase tracking-wider text-slate-400 font-semibold">Total AI Inferences</p>
-          <p className="text-3xl font-bold text-white mt-2">{audit.metrics.total_inferences}</p>
+          <p className="text-3xl font-bold text-white mt-2 tabular-nums">{audit.metrics.total_inferences}</p>
         </div>
         <div className="sf-card p-5">
           <p className="text-xs uppercase tracking-wider text-slate-400 font-semibold">Avg Latency</p>
-          <p className="text-3xl font-bold text-indigo-300 mt-2">{audit.metrics.avg_latency_ms} ms</p>
+          <p className="text-3xl font-bold text-indigo-300 mt-2 tabular-nums">{audit.metrics.avg_latency_ms} ms</p>
         </div>
         <div className="sf-card p-5">
           <p className="text-xs uppercase tracking-wider text-slate-400 font-semibold">PII Entities Masked</p>
-          <p className="text-3xl font-bold text-emerald-300 mt-2">{audit.metrics.pii_masked}</p>
+          <p className="text-3xl font-bold text-emerald-300 mt-2 tabular-nums">{audit.metrics.pii_masked}</p>
         </div>
         <div className="sf-card p-5">
           <p className="text-xs uppercase tracking-wider text-slate-400 font-semibold">Injection Blocks</p>
-          <p className="text-3xl font-bold text-rose-300 mt-2">{audit.metrics.injection_blocks}</p>
+          <p className="text-3xl font-bold text-rose-300 mt-2 tabular-nums">{audit.metrics.injection_blocks}</p>
         </div>
       </div>
 

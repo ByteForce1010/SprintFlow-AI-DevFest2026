@@ -1,7 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Activity,
   AlertTriangle,
+  ArrowLeft,
   BookOpen,
   Building2,
   Check,
@@ -19,11 +21,14 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { apiRequest } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import {
+  DashboardSkeleton,
   EmptyStateCard,
   formatDate,
   formatDateTime,
   formatHours,
+  GLASS_TOOLTIP_STYLE,
   Modal,
+  PageBackdrop,
   SprintFlowLogo,
   StatusBadge,
   Toast,
@@ -35,9 +40,39 @@ const COLUMNS = [
   { key: 'DONE', label: 'Done', dot: 'bg-emerald-400' },
 ]
 
+const DEV_TABS = new Set(['overview', 'board', 'scope', 'standup'])
+
 export default function DeveloperDashboard() {
   const { user, logout } = useAuth()
-  const [tab, setTab] = useState('overview') // 'overview' | 'board' | 'scope' | 'standup'
+  const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const rawTab = searchParams.get('tab') || 'overview'
+  const tab = DEV_TABS.has(rawTab) ? rawTab : 'overview'
+  const tabDepthRef = useRef(0)
+
+  const setTab = useCallback(
+    (nextTab) => {
+      if (nextTab === tab) return
+      tabDepthRef.current += 1
+      setSearchParams(nextTab === 'overview' ? {} : { tab: nextTab })
+    },
+    [tab, setSearchParams]
+  )
+
+  function handleBack() {
+    if (tab !== 'overview') {
+      if (tabDepthRef.current > 0) {
+        tabDepthRef.current -= 1
+        navigate(-1)
+      } else {
+        setSearchParams({})
+      }
+      return
+    }
+    logout()
+    navigate('/auth')
+  }
+
   const [selectedProjectId, setSelectedProjectId] = useState(null)
   const [overview, setOverview] = useState(null)
   const [tasks, setTasks] = useState([])
@@ -182,15 +217,17 @@ export default function DeveloperDashboard() {
   ]
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row">
-      {/* Sidebar */}
-      <aside className="lg:w-72 shrink-0 bg-[#10122A] border-b lg:border-b-0 lg:border-r border-[#25284D] p-5 flex flex-col justify-between">
+    <div className="relative min-h-screen flex flex-col lg:flex-row">
+      <PageBackdrop image="/images/bg-dev.png" />
+
+      {/* Glass Sidebar */}
+      <aside className="relative z-10 lg:w-72 shrink-0 glass-sidebar border-b lg:border-b-0 lg:border-r p-5 flex flex-col justify-between">
         <div className="space-y-6">
           <SprintFlowLogo />
 
-          <div className="rounded-2xl bg-gradient-to-b from-[#1A1D3D] to-[#141632] border border-[#2B2F5E] p-4 space-y-3 shadow-sm">
+          <div className="rounded-2xl glass-card p-4 space-y-3">
             <div className="flex items-start gap-3">
-              <div className="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-400/25 flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center shrink-0">
                 <Building2 className="w-4 h-4 text-sky-300" />
               </div>
               <div className="min-w-0 flex-1">
@@ -210,7 +247,7 @@ export default function DeveloperDashboard() {
                 type="button"
                 onClick={copyOrgCode}
                 title="Copy workspace code"
-                className="group w-full flex items-center justify-between rounded-xl bg-[#0F1128] border border-[#262952] hover:border-sky-400/50 hover:bg-[#131636] px-3 py-2 text-xs transition"
+                className="group w-full flex items-center justify-between rounded-xl glass-subcard hover:border-sky-400/50 px-3 py-2 text-xs transition"
               >
                 <span className="text-slate-400">
                   Code:{' '}
@@ -264,12 +301,15 @@ export default function DeveloperDashboard() {
                   type="button"
                   disabled={item.disabled}
                   onClick={() => setTab(item.id)}
-                  className={`w-full flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
+                  className={`relative w-full flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
                     active
-                      ? 'bg-sky-500/20 text-white border border-sky-400/40'
-                      : 'text-slate-400 hover:bg-[#171936] hover:text-slate-100 disabled:opacity-40 disabled:cursor-not-allowed'
+                      ? 'bg-white/10 text-white border border-sky-400/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]'
+                      : 'text-slate-300/80 hover:bg-white/[0.06] hover:text-white disabled:opacity-40 disabled:cursor-not-allowed'
                   }`}
                 >
+                  {active && (
+                    <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-gradient-to-b from-sky-400 to-cyan-300" />
+                  )}
                   <span className="flex items-center gap-2.5">
                     <Icon className={`w-4 h-4 ${active ? 'text-sky-300' : ''}`} />
                     {item.label}
@@ -285,16 +325,16 @@ export default function DeveloperDashboard() {
           </nav>
         </div>
 
-        <div className="pt-6 mt-6 border-t border-[#25284D] flex items-center justify-between gap-2">
+        <div className="pt-6 mt-6 border-t border-white/10 flex items-center justify-between gap-2">
           <div className="min-w-0">
             <p className="text-sm font-semibold text-white truncate">{user?.full_name}</p>
             <p className="text-xs text-slate-400 truncate">{user?.email}</p>
           </div>
           <button
             type="button"
-            onClick={logout}
+            onClick={() => logout()}
             title="Sign Out"
-            className="rounded-xl p-2 text-slate-400 hover:bg-[#1E2146] hover:text-white transition"
+            className="rounded-xl p-2 text-slate-400 hover:bg-white/10 hover:text-white transition"
           >
             <LogOut className="w-4 h-4" />
           </button>
@@ -302,20 +342,31 @@ export default function DeveloperDashboard() {
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 p-5 lg:p-8 overflow-y-auto">
+      <main className="relative z-10 flex-1 p-5 lg:p-8 overflow-y-auto">
         <header className="flex flex-wrap items-center justify-between gap-4 mb-6">
-          <div>
-            <h1 className="text-2xl font-bold text-white">Welcome back, {user?.full_name}</h1>
-            <p className="text-sm text-slate-400 mt-0.5">
-              {activeProject
-                ? `${activeProject.name} · Target Deadline: ${formatDate(activeProject.target_deadline)}`
-                : 'Developer Execution Workspace'}
-            </p>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={handleBack}
+              title={tab !== 'overview' ? 'Back to previous view' : 'Back to Sign In'}
+              className="sf-btn-secondary py-2 px-3 text-xs"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              Back
+            </button>
+            <div>
+              <h1 className="text-2xl font-bold text-white">Welcome back, {user?.full_name}</h1>
+              <p className="text-sm text-slate-400 mt-0.5">
+                {activeProject
+                  ? `${activeProject.name} · Target Deadline: ${formatDate(activeProject.target_deadline)}`
+                  : 'Developer Execution Workspace'}
+              </p>
+            </div>
           </div>
         </header>
 
         {loading ? (
-          <div className="sf-card p-10 text-center text-slate-400">Loading Developer Execution Workspace...</div>
+          <DashboardSkeleton cards={4} />
         ) : !activeProject ? (
           <EmptyStateCard
             icon={Code2}
@@ -326,42 +377,42 @@ export default function DeveloperDashboard() {
           <>
             {/* TAB 1: MY OVERVIEW */}
             {tab === 'overview' && overview?.kpis && (
-              <div className="space-y-6">
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                  <div className="rounded-2xl bg-gradient-to-br from-sky-500/20 via-[#171936] to-[#171936] border border-sky-500/35 p-5">
+              <div className="space-y-6 sf-fade-in">
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+                  <div className="glass-card p-5 bg-gradient-to-br from-sky-500/20 via-transparent to-transparent border-sky-400/30">
                     <p className="text-xs font-semibold uppercase tracking-wider text-sky-300">My Assigned Tasks</p>
-                    <p className="text-3xl font-extrabold text-white mt-2">{overview.kpis.assigned_count}</p>
-                    <p className="text-xs text-slate-400 mt-1">
+                    <p className="text-3xl font-extrabold text-white mt-2 tabular-nums">{overview.kpis.assigned_count}</p>
+                    <p className="text-xs text-slate-300/80 mt-1 tabular-nums">
                       {overview.kpis.unassigned_count} unassigned task(s) available to claim
                     </p>
                   </div>
 
-                  <div className="rounded-2xl bg-gradient-to-br from-indigo-500/20 via-[#171936] to-[#171936] border border-indigo-500/35 p-5">
+                  <div className="glass-card p-5 bg-gradient-to-br from-indigo-500/20 via-transparent to-transparent border-indigo-400/30">
                     <p className="text-xs font-semibold uppercase tracking-wider text-indigo-300">
                       My In-Progress (hrs)
                     </p>
-                    <p className="text-3xl font-extrabold text-white mt-2">
+                    <p className="text-3xl font-extrabold text-white mt-2 tabular-nums">
                       {formatHours(overview.kpis.in_progress_hours)}
                     </p>
-                    <p className="text-xs text-slate-400 mt-1">Remaining active coding effort</p>
+                    <p className="text-xs text-slate-300/80 mt-1">Remaining active coding effort</p>
                   </div>
 
-                  <div className="rounded-2xl bg-gradient-to-br from-emerald-500/20 via-[#171936] to-[#171936] border border-emerald-500/35 p-5">
+                  <div className="glass-card p-5 bg-gradient-to-br from-emerald-500/20 via-transparent to-transparent border-emerald-400/30">
                     <p className="text-xs font-semibold uppercase tracking-wider text-emerald-300">
                       Completed This Sprint
                     </p>
-                    <p className="text-3xl font-extrabold text-white mt-2">
+                    <p className="text-3xl font-extrabold text-white mt-2 tabular-nums">
                       {formatHours(overview.kpis.completed_hours)}
                     </p>
-                    <p className="text-xs text-slate-400 mt-1">Shipped baseline effort</p>
+                    <p className="text-xs text-slate-300/80 mt-1">Shipped baseline effort</p>
                   </div>
 
-                  <div className="rounded-2xl bg-gradient-to-br from-rose-500/20 via-[#171936] to-[#171936] border border-rose-500/35 p-5">
+                  <div className="glass-card p-5 bg-gradient-to-br from-rose-500/20 via-transparent to-transparent border-rose-400/30">
                     <p className="text-xs font-semibold uppercase tracking-wider text-rose-300">
                       High-Priority / Urgent
                     </p>
-                    <p className="text-3xl font-extrabold text-white mt-2">{overview.kpis.urgent_count}</p>
-                    <p className="text-xs text-slate-400 mt-1">Open High priority items</p>
+                    <p className="text-3xl font-extrabold text-white mt-2 tabular-nums">{overview.kpis.urgent_count}</p>
+                    <p className="text-xs text-slate-300/80 mt-1">Open High priority items</p>
                   </div>
                 </div>
 
@@ -371,12 +422,10 @@ export default function DeveloperDashboard() {
                     <div className="h-64">
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={overview.chart || []}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="#262952" />
+                          <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
                           <XAxis dataKey="name" stroke="#94A3B8" fontSize={12} />
                           <YAxis stroke="#94A3B8" fontSize={12} />
-                          <Tooltip
-                            contentStyle={{ backgroundColor: '#10122A', borderColor: '#262952', borderRadius: 12 }}
-                          />
+                          <Tooltip contentStyle={GLASS_TOOLTIP_STYLE} />
                           <Bar dataKey="hours" name="Effort (hrs)" fill="#38BDF8" radius={[8, 8, 0, 0]} />
                         </BarChart>
                       </ResponsiveContainer>
@@ -399,7 +448,7 @@ export default function DeveloperDashboard() {
                       overview.priority_queue.map((t) => (
                         <div
                           key={t.id}
-                          className="rounded-xl bg-[#10122A] border border-[#262952] p-4 flex flex-wrap items-center justify-between gap-3"
+                          className="rounded-xl glass-subcard p-4 flex flex-wrap items-center justify-between gap-3"
                         >
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2">
@@ -438,7 +487,7 @@ export default function DeveloperDashboard() {
             {tab === 'board' && (
               <div className="space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="inline-flex p-1 rounded-xl bg-[#10122A] border border-[#262952]">
+                  <div className="inline-flex p-1 rounded-xl glass-subcard">
                     <button
                       type="button"
                       onClick={() => setOnlyMine(true)}
@@ -479,29 +528,29 @@ export default function DeveloperDashboard() {
                   {COLUMNS.map((col) => {
                     const colTasks = visibleTasks.filter((t) => t.status === col.key)
                     return (
-                      <div key={col.key} className="rounded-2xl bg-[#10122A]/90 border border-[#262952] p-4 space-y-3">
-                        <div className="flex items-center justify-between pb-2 border-b border-[#262952]">
+                      <div key={col.key} className="glass-card p-4 space-y-3">
+                        <div className="flex items-center justify-between pb-2 border-b border-white/10">
                           <div className="flex items-center gap-2">
                             <span className={`w-2.5 h-2.5 rounded-full ${col.dot}`} />
                             <h3 className="text-sm font-bold text-white">{col.label}</h3>
                           </div>
-                          <span className="rounded-full bg-[#171936] px-2.5 py-0.5 text-xs font-semibold text-slate-300">
+                          <span className="rounded-full glass-subcard px-2.5 py-0.5 text-xs font-semibold text-slate-200 tabular-nums">
                             {colTasks.length}
                           </span>
                         </div>
 
                         {colTasks.length === 0 ? (
-                          <p className="text-xs text-slate-500 text-center py-6">No tasks</p>
+                          <p className="text-xs text-slate-400 text-center py-6">No tasks</p>
                         ) : (
                           colTasks.map((t) => {
                             const isMine = t.assigned_dev_id === user?.id
                             return (
                               <div
                                 key={t.id}
-                                className={`rounded-2xl p-4 border space-y-3 ${
+                                className={`rounded-2xl p-4 space-y-3 transition ${
                                   t.locked
-                                    ? 'bg-[#211A1D] border-amber-500/55'
-                                    : 'bg-[#171936] border-[#262952] hover:border-sky-400/45'
+                                    ? 'glass-scope-alert'
+                                    : 'glass-subcard hover:border-sky-400/45'
                                 }`}
                               >
                                 <div className="flex items-start justify-between gap-2">
@@ -615,10 +664,10 @@ export default function DeveloperDashboard() {
                       Read-only contract reference. Flag any client request outside this baseline to your PM.
                     </p>
                   </div>
-                  <p className="text-sm text-slate-200 leading-relaxed rounded-xl bg-[#10122A] border border-[#262952] p-4">
+                  <p className="text-sm text-slate-200 leading-relaxed rounded-xl glass-subcard p-4">
                     {scopeData.project.baseline_scope_summary}
                   </p>
-                  <div className="rounded-xl bg-amber-500/10 border border-amber-500/40 p-4">
+                  <div className="rounded-xl glass-scope-alert p-4">
                     <p className="text-xs font-bold uppercase tracking-wider text-amber-300 mb-1.5">
                       Explicit Contract Exclusions (Out of Scope)
                     </p>
@@ -634,7 +683,7 @@ export default function DeveloperDashboard() {
                     {scopeData.scope_items.map((item) => (
                       <li
                         key={item.id}
-                        className="flex items-center gap-3 rounded-xl bg-[#10122A] border border-[#262952] px-3.5 py-2.5 text-sm"
+                        className="flex items-center gap-3 rounded-xl glass-subcard px-3.5 py-2.5 text-sm"
                       >
                         <CheckCircle2
                           className={`w-4 h-4 shrink-0 ${item.is_completed ? 'text-emerald-400' : 'text-slate-500'}`}
@@ -698,17 +747,17 @@ export default function DeveloperDashboard() {
                   </div>
                   {digest ? (
                     <div className="space-y-4">
-                      <p className="text-sm text-slate-200 rounded-xl bg-[#10122A] border border-[#262952] p-3.5">
+                      <p className="text-sm text-slate-200 rounded-xl glass-subcard p-3.5">
                         {digest.summary}
                       </p>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                        <div className="rounded-xl bg-[#10122A] border border-[#262952] p-4">
+                        <div className="rounded-xl glass-subcard p-4">
                           <h4 className="text-xs font-bold uppercase text-emerald-300 mb-2">Highlights</h4>
                           <ul className="space-y-1.5 text-slate-300 text-xs">
                             {digest.highlights.map((h, i) => <li key={i}>• {h}</li>)}
                           </ul>
                         </div>
-                        <div className="rounded-xl bg-[#10122A] border border-amber-500/35 p-4">
+                        <div className="rounded-xl glass-scope-alert p-4">
                           <h4 className="text-xs font-bold uppercase text-amber-300 mb-2">Blockers / Watchlist</h4>
                           <ul className="space-y-1.5 text-slate-300 text-xs">
                             {digest.blockers.map((b, i) => <li key={i}>• {b}</li>)}
@@ -719,7 +768,7 @@ export default function DeveloperDashboard() {
                         <div className="space-y-2 pt-2">
                           <h4 className="text-xs font-bold uppercase text-slate-400">Recent Standup Notes</h4>
                           {digest.team_updates.map((u) => (
-                            <div key={u.id} className="rounded-xl bg-[#10122A] border border-[#262952] p-3 text-xs">
+                            <div key={u.id} className="rounded-xl glass-subcard p-3 text-xs">
                               <div className="flex justify-between text-slate-400 mb-1">
                                 <span className="font-semibold text-sky-300">{u.full_name}</span>
                                 <span>{formatDateTime(u.created_at)}</span>
@@ -766,7 +815,7 @@ export default function DeveloperDashboard() {
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
                 Technical Acceptance Criteria
               </p>
-              <p className="text-sm text-slate-200 rounded-xl bg-[#10122A] border border-[#262952] p-3.5">
+              <p className="text-sm text-slate-200 rounded-xl glass-subcard p-3.5">
                 {detailTask.description || 'No acceptance criteria provided.'}
               </p>
             </div>
