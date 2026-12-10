@@ -236,6 +236,24 @@ CREATE TABLE security_audit_logs (
     CONSTRAINT fk_sec_audit_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ---------------------------------------------------------------------
+-- 11. password_reset_codes
+-- ---------------------------------------------------------------------
+CREATE TABLE password_reset_codes (
+    id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    user_id     INT UNSIGNED NOT NULL,
+    email       VARCHAR(190) NOT NULL,
+    code_hash   VARCHAR(128) NOT NULL,
+    attempts    INT UNSIGNED NOT NULL DEFAULT 0,
+    expires_at  DATETIME NOT NULL,
+    used_at     DATETIME NULL,
+    created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_reset_user_active (user_id, used_at, expires_at),
+    KEY idx_reset_email (email, created_at),
+    CONSTRAINT fk_reset_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- =====================================================================

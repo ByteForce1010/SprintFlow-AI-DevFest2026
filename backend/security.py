@@ -55,6 +55,30 @@ def verify_password(password: str, stored_hash: str) -> bool:
         return False
 
 
+def generate_verification_code() -> str:
+    """Return a cryptographically random 6-digit numeric OTP string."""
+    return f"{secrets.randbelow(1_000_000):06d}"
+
+
+def hash_verification_code(code: str) -> str:
+    """Hash a short-lived verification code with a 16-byte random salt."""
+    salt = os.urandom(16)
+    digest = hashlib.sha256(salt + code.encode("utf-8")).hexdigest()
+    return f"sha256${salt.hex()}${digest}"
+
+
+def verify_verification_code(code: str, stored_hash: str) -> bool:
+    """Verify a verification code in constant time against a salted SHA-256 hash."""
+    try:
+        algo, salt_hex, hash_hex = stored_hash.split("$")
+        if algo != "sha256":
+            return False
+        digest = hashlib.sha256(bytes.fromhex(salt_hex) + code.encode("utf-8")).hexdigest()
+        return hmac.compare_digest(digest, hash_hex)
+    except (ValueError, TypeError):
+        return False
+
+
 # ---------------------------------------------------------------------------
 # JWT (HS256)
 # ---------------------------------------------------------------------------

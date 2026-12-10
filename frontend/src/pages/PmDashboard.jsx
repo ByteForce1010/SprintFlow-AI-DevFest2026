@@ -200,6 +200,19 @@ export default function PmDashboard() {
     }
   }
 
+  async function handleProjectClientChange(projectId, clientId) {
+    try {
+      await apiRequest(`/pm/projects/${projectId}`, {
+        method: 'PATCH',
+        body: { client_id: clientId ? Number(clientId) : null },
+      })
+      showToast('Project client assignment updated.')
+      await loadWorkspace()
+    } catch (err) {
+      showToast(err.message, 'error')
+    }
+  }
+
   const filteredTasks = useMemo(() => {
     return tasks.filter((t) => {
       const matchesRole = roleFilter === 'ALL' || t.role_tag === roleFilter
@@ -601,16 +614,31 @@ export default function PmDashboard() {
                             {formatHours(p.progress.remaining_hours)} left)
                           </p>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedProjectId(p.id)
-                            setTab('kanban')
-                          }}
-                          className="sf-btn-secondary text-xs py-2"
-                        >
-                          Open Kanban Board
-                        </button>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <select
+                            aria-label={`Assign client for ${p.name}`}
+                            value={p.client_id || ''}
+                            onChange={(e) => handleProjectClientChange(p.id, e.target.value)}
+                            className="sf-input w-auto py-2 text-xs font-medium"
+                          >
+                            <option value="">Unassigned client</option>
+                            {clients.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.full_name} ({c.company_name || c.email})
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedProjectId(p.id)
+                              setTab('kanban')
+                            }}
+                            className="sf-btn-secondary text-xs py-2"
+                          >
+                            Open Kanban Board
+                          </button>
+                        </div>
                       </div>
 
                       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-3 border-t border-white/10">

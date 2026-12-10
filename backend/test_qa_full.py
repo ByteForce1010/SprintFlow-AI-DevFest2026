@@ -19,6 +19,7 @@ ROOT_DIR = BACKEND_DIR.parent
 sys.path.insert(0, str(BACKEND_DIR))
 
 import ai_service  # noqa: E402
+import email_service  # noqa: E402
 import guardrails  # noqa: E402
 import main  # noqa: E402
 import security  # noqa: E402
@@ -117,6 +118,7 @@ def verify_static_and_primitives() -> None:
 
 def run_e2e_qa() -> None:
     main.rate_limiter._hits.clear()
+    main.reset_rate_limiter._hits.clear()
     client = TestClient(main.app)
 
     print("[3/7] Checking /health & MySQL 10-table schema integrity...")
@@ -260,12 +262,12 @@ def run_e2e_qa() -> None:
         dev_tok = r.json()["access_token"]
         assert r.json()["user"]["role"] == "DEVELOPER"
 
-        # --- PM creates Project + Tasks (visible & internal-only) ---
+        # --- PM creates Project (initially unassigned client_id) + Tasks (visible & internal-only) ---
         deadline = (datetime.now() + timedelta(days=14)).strftime("%Y-%m-%d")
         r = client.post("/pm/projects", headers={"Authorization": f"Bearer {pm_tok}"}, json={
             "name": f"QA Storefront {tag}",
             "description": "QA E-Commerce Storefront",
-            "client_id": cli_id,
+            "client_id": None,
             "target_deadline": deadline,
             "baseline_scope_summary": "Responsive web storefront with catalog search, cart, and checkout. Web only.",
             "explicit_exclusions": "Native mobile apps (iOS/Android); Loyalty points & rewards program",
@@ -273,6 +275,20 @@ def run_e2e_qa() -> None:
         })
         assert r.status_code == 201, r.text
         created_project_id = r.json()["id"]
+
+        # Linked client sees org project immediately before explicit client_id assignment
+        r_cli_list = client.get("/client/projects", headers={"Authorization": f"Bearer {cli_tok}"})
+        assert r_cli_list.status_code == 200 and any(p["id"] == created_project_id for p in r_cli_list.json()["projects"])
+        r_cli_dash_pre = client.get(f"/client/projects/{created_project_id}/dashboard", headers={"Authorization": f"Bearer {cli_tok}"})
+        assert r_cli_dash_pre.status_code == 200, r_cli_dash_pre.text
+
+        # PM assigns client explicitly via PATCH /pm/projects/{id}
+        r_assign_cli = client.patch(
+            f"/pm/projects/{created_project_id}",
+            headers={"Authorization": f"Bearer {pm_tok}"},
+            json={"client_id": cli_id},
+        )
+        assert r_assign_cli.status_code == 200 and r_assign_cli.json()["client_id"] == cli_id
 
         r_vis = client.post(f"/pm/projects/{created_project_id}/tasks", headers={"Authorization": f"Bearer {pm_tok}"}, json={
             "title": "Build catalog search API",
@@ -451,7 +467,39 @@ def run_e2e_qa() -> None:
         audit = client.get("/pm/audit", headers={"Authorization": f"Bearer {pm_tok}"}).json()
         assert audit["metrics"]["injection_blocks"] >= 1
         assert any(l["action_type"] == "GUARDRAIL_BLOCK" and l["status"] == "BLOCKED" for l in audit["ai_logs"])
-        print("  OK: seeded logins, prompt-injection HTTP 400 block, and audit logs verified")
+
+        # Forgot Password with email verification code E2E
+        with patch.object(email_service, "is_smtp_configured", return_value=False):
+            r_fp_req = client.post("/auth/forgot-password/request", json={"email": cli_email})
+        assert r_fp_req.status_code == 200, r_fp_req.text
+        dev_code = r_fp_req.json().get("dev_code")
+        assert dev_code and len(dev_code) == 6 and dev_code.isdigit(), r_fp_req.json()
+
+        wrong_code = str((int(dev_code) + 1) % 1_000_000).zfill(6)
+        r_fp_bad = client.post("/auth/forgot-password/verify", json={"email": cli_email, "code": wrong_code})
+        assert r_fp_bad.status_code == 400, r_fp_bad.text
+
+        r_fp_ok = client.post("/auth/forgot-password/verify", json={"email": cli_email, "code": dev_code})
+        assert r_fp_ok.status_code == 200 and r_fp_ok.json().get("verified") is True, r_fp_ok.text
+
+        r_fp_conf = client.post("/auth/forgot-password/confirm", json={
+            "email": cli_email,
+            "code": dev_code,
+            "new_password": "NewPass@2026",
+            "confirm_password": "NewPass@2026",
+        })
+        assert r_fp_conf.status_code == 200, r_fp_conf.text
+
+        assert client.post("/auth/login", json={"email": cli_email, "password": "Password@2026"}).status_code == 401
+        assert client.post("/auth/login", json={"email": cli_email, "password": "NewPass@2026"}).status_code == 200
+        assert client.post("/auth/forgot-password/confirm", json={
+            "email": cli_email,
+            "code": dev_code,
+            "new_password": "AnotherPass@2026",
+            "confirm_password": "AnotherPass@2026",
+        }).status_code == 400
+
+        print("  OK: seeded logins, prompt-injection HTTP 400 block, audit logs & forgot-password flow verified")
     finally:
         for f in uploaded_files:
             try:
@@ -471,6 +519,7 @@ def run_e2e_qa() -> None:
             if created_org_id:
                 cur.execute("DELETE FROM ai_audit_logs WHERE organization_id = %s", (created_org_id,))
             for uid in created_user_ids:
+                cur.execute("DELETE FROM password_reset_codes WHERE user_id = %s", (uid,))
                 cur.execute("DELETE FROM security_audit_logs WHERE user_id = %s", (uid,))
                 cur.execute("DELETE FROM users WHERE id = %s", (uid,))
             if created_org_id:

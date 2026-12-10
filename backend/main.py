@@ -22,6 +22,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
 import ai_service
+import email_service
 import guardrails
 from database import execute, fetch_all, fetch_one, transaction
 from security import (
@@ -30,8 +31,11 @@ from security import (
     TokenError,
     create_access_token,
     decode_access_token,
+    generate_verification_code,
     hash_password,
+    hash_verification_code,
     verify_password,
+    verify_verification_code,
 )
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -45,9 +49,14 @@ SPECIALTIES = ["Frontend", "Backend", "Full-Stack", "Mobile", "Database", "DevOp
 EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
 ORG_CODE_RE = re.compile(r"^[A-Z0-9-]{3,32}$")
 URL_RE = re.compile(r"^https?://[^\s]{4,490}$")
+OTP_RE = re.compile(r"^\d{6}$")
+RESET_CODE_TTL_MINUTES = 10
+RESET_CODE_MAX_ATTEMPTS = 5
 
 app = FastAPI(title="SprintFlow AI API", version="1.0.0")
 rate_limiter = SlidingWindowRateLimiter(int(os.getenv("RATE_LIMIT_PER_MIN", "120")), 60)
+reset_rate_limiter = SlidingWindowRateLimiter(5, 600)
+_reset_table_ready = False
 
 
 # ---------------------------------------------------------------------------
@@ -212,9 +221,18 @@ def get_org_project(project_id: int, user: dict) -> dict:
 
 def get_client_project(project_id: int, user: dict) -> dict:
     project = fetch_one("SELECT * FROM projects WHERE id = %s AND client_id = %s", (project_id, user["id"]))
-    if not project:
-        raise HTTPException(404, "Project not found")
-    return project
+    if project:
+        return project
+    if user.get("organization_id"):
+        has_assigned = fetch_one("SELECT 1 AS ok FROM projects WHERE client_id = %s LIMIT 1", (user["id"],))
+        if not has_assigned:
+            project = fetch_one(
+                "SELECT * FROM projects WHERE id = %s AND organization_id = %s",
+                (project_id, user["organization_id"]),
+            )
+            if project:
+                return project
+    raise HTTPException(404, "Project not found")
 
 
 TASK_SELECT = """
@@ -312,6 +330,22 @@ class LoginIn(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+class ForgotPasswordRequestIn(BaseModel):
+    email: str = Field(max_length=190)
+
+
+class ForgotPasswordVerifyIn(BaseModel):
+    email: str = Field(max_length=190)
+    code: str = Field(min_length=6, max_length=6)
+
+
+class ForgotPasswordConfirmIn(BaseModel):
+    email: str = Field(max_length=190)
+    code: str = Field(min_length=6, max_length=6)
+    new_password: str = Field(min_length=8, max_length=128)
+    confirm_password: str = Field(min_length=8, max_length=128)
+
+
 class AccountTypeIn(BaseModel):
     account_type: Literal["ORGANIZATION", "CLIENT"]
     company_name: Optional[str] = Field(default=None, max_length=150)
@@ -351,6 +385,10 @@ class ProjectIn(BaseModel):
     baseline_scope_summary: str = Field(min_length=10, max_length=8000)
     explicit_exclusions: Optional[str] = Field(default=None, max_length=4000)
     scope_items: list[str] = Field(default_factory=list, max_length=60)
+
+
+class ProjectClientPatch(BaseModel):
+    client_id: Optional[int] = None
 
 
 class TaskIn(BaseModel):
@@ -456,6 +494,123 @@ def login(body: LoginIn, request: Request):
 @app.get("/auth/me")
 def me(user: dict = Depends(get_current_user)):
     return auth_response(user["id"])
+
+
+def _ensure_reset_table() -> None:
+    global _reset_table_ready
+    if _reset_table_ready:
+        return
+    execute(
+        """CREATE TABLE IF NOT EXISTS password_reset_codes (
+               id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+               user_id     INT UNSIGNED NOT NULL,
+               email       VARCHAR(190) NOT NULL,
+               code_hash   VARCHAR(128) NOT NULL,
+               attempts    INT UNSIGNED NOT NULL DEFAULT 0,
+               expires_at  DATETIME NOT NULL,
+               used_at     DATETIME NULL,
+               created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+               PRIMARY KEY (id),
+               KEY idx_reset_user_active (user_id, used_at, expires_at),
+               KEY idx_reset_email (email, created_at),
+               CONSTRAINT fk_reset_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+           ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"""
+    )
+    _reset_table_ready = True
+
+
+def _validate_active_reset_code(email: str, raw_code: str, request: Request) -> dict:
+    if not EMAIL_RE.match(email):
+        raise HTTPException(422, "Please enter a valid email address")
+    code = raw_code.strip()
+    if not OTP_RE.match(code):
+        raise HTTPException(422, "Verification code must be 6 digits")
+    _ensure_reset_table()
+    row = fetch_one(
+        """SELECT * FROM password_reset_codes
+           WHERE email = %s AND used_at IS NULL AND expires_at > NOW()
+           ORDER BY id DESC LIMIT 1""",
+        (email,),
+    )
+    if not row:
+        raise HTTPException(400, "Verification code is invalid or expired. Please request a new code.")
+    if row["attempts"] >= RESET_CODE_MAX_ATTEMPTS:
+        raise HTTPException(429, "Too many incorrect attempts. Please request a new verification code.")
+    if not verify_verification_code(code, row["code_hash"]):
+        execute("UPDATE password_reset_codes SET attempts = attempts + 1 WHERE id = %s", (row["id"],))
+        log_security(row["user_id"], "PASSWORD_RESET_FAILED", client_ip(request), email)
+        remaining = max(0, RESET_CODE_MAX_ATTEMPTS - (row["attempts"] + 1))
+        raise HTTPException(
+            400,
+            f"Invalid verification code. {remaining} attempt(s) remaining."
+            if remaining > 0
+            else "Too many incorrect attempts. Please request a new verification code.",
+        )
+    return row
+
+
+@app.post("/auth/forgot-password/request")
+def forgot_password_request(body: ForgotPasswordRequestIn, request: Request):
+    email = body.email.strip().lower()
+    if not EMAIL_RE.match(email):
+        raise HTTPException(422, "Please enter a valid email address")
+    allowed, retry_after = reset_rate_limiter.allow(f"forgot:{email}")
+    if not allowed:
+        raise HTTPException(429, f"Too many reset requests. Please try again in {retry_after} seconds.")
+
+    _ensure_reset_table()
+    user = fetch_one("SELECT id, full_name, email, is_active FROM users WHERE email = %s", (email,))
+    resp: dict = {
+        "message": "If an account exists for that email, a 6-digit verification code has been sent.",
+        "expires_in_minutes": RESET_CODE_TTL_MINUTES,
+        "delivery_mode": "smtp" if email_service.is_smtp_configured() else "dev_preview",
+    }
+    if user and user["is_active"]:
+        code = generate_verification_code()
+        code_hash = hash_verification_code(code)
+        with transaction() as cur:
+            cur.execute("UPDATE password_reset_codes SET used_at = NOW() WHERE user_id = %s AND used_at IS NULL", (user["id"],))
+            cur.execute(
+                """INSERT INTO password_reset_codes (user_id, email, code_hash, expires_at)
+                   VALUES (%s, %s, %s, DATE_ADD(NOW(), INTERVAL %s MINUTE))""",
+                (user["id"], email, code_hash, RESET_CODE_TTL_MINUTES),
+            )
+        try:
+            delivery_mode, dev_code = email_service.send_password_reset_code(
+                email, user["full_name"], code, RESET_CODE_TTL_MINUTES
+            )
+        except RuntimeError as exc:
+            print(f"[forgot-password] {exc}")
+            raise HTTPException(503, "Could not send verification email. Please check SMTP configuration.") from exc
+        log_security(user["id"], "PASSWORD_RESET_REQUESTED", client_ip(request), f"{email};mode={delivery_mode}")
+        resp["delivery_mode"] = delivery_mode
+        if dev_code:
+            resp["dev_code"] = dev_code
+    return resp
+
+
+@app.post("/auth/forgot-password/verify")
+def forgot_password_verify(body: ForgotPasswordVerifyIn, request: Request):
+    _validate_active_reset_code(body.email.strip().lower(), body.code, request)
+    return {"verified": True, "message": "Verification code confirmed. Enter your new password."}
+
+
+@app.post("/auth/forgot-password/confirm")
+def forgot_password_confirm(body: ForgotPasswordConfirmIn, request: Request):
+    email = body.email.strip().lower()
+    if body.new_password != body.confirm_password:
+        raise HTTPException(422, "Passwords do not match")
+    row = _validate_active_reset_code(email, body.code, request)
+    with transaction() as cur:
+        cur.execute("UPDATE password_reset_codes SET used_at = NOW() WHERE id = %s AND used_at IS NULL", (row["id"],))
+        if cur.rowcount != 1:
+            raise HTTPException(400, "Verification code has already been used.")
+        cur.execute(
+            "UPDATE users SET password_hash = %s, failed_login_attempts = 0 WHERE id = %s",
+            (hash_password(body.new_password), row["user_id"]),
+        )
+    log_security(row["user_id"], "PASSWORD_RESET_COMPLETED", client_ip(request), email)
+    return {"message": "Password updated successfully. You can now sign in with your new password."}
 
 
 # ---------------------------------------------------------------------------
@@ -795,6 +950,21 @@ def pm_create_project(body: ProjectIn, request: Request, user: dict = Depends(PM
         for item in items:
             cur.execute("INSERT INTO baseline_scope_items (project_id, feature_name) VALUES (%s, %s)", (project_id, item))
     log_security(user["id"], "PROJECT_CREATED", client_ip(request), f"project_id={project_id}")
+    return clean(fetch_one("SELECT * FROM projects WHERE id = %s", (project_id,)))
+
+
+@app.patch("/pm/projects/{project_id}")
+def pm_assign_project_client(project_id: int, body: ProjectClientPatch, request: Request, user: dict = Depends(PM_ONLY)):
+    get_org_project(project_id, user)
+    if body.client_id is not None:
+        client = fetch_one(
+            "SELECT id FROM users WHERE id = %s AND role = 'CLIENT' AND organization_id = %s",
+            (body.client_id, user["organization_id"]),
+        )
+        if not client:
+            raise HTTPException(422, "Selected client is not linked to your organization")
+    execute("UPDATE projects SET client_id = %s WHERE id = %s", (body.client_id, project_id))
+    log_security(user["id"], "PROJECT_CLIENT_UPDATED", client_ip(request), f"project_id={project_id};client_id={body.client_id}")
     return clean(fetch_one("SELECT * FROM projects WHERE id = %s", (project_id,)))
 
 
@@ -1304,6 +1474,12 @@ def client_projects(user: dict = Depends(CLIENT_ONLY)):
            FROM projects p JOIN organizations o ON o.id = p.organization_id WHERE p.client_id = %s ORDER BY p.created_at DESC""",
         (user["id"],),
     ))
+    if not projects and user.get("organization_id"):
+        projects = clean_all(fetch_all(
+            """SELECT p.id, p.name, p.target_deadline, p.contract_status, o.name AS organization_name
+               FROM projects p JOIN organizations o ON o.id = p.organization_id WHERE p.organization_id = %s ORDER BY p.created_at DESC""",
+            (user["organization_id"],),
+        ))
     return {"organization": org, "company_name": user["company_name"], "projects": projects}
 
 
@@ -1380,12 +1556,10 @@ def client_dashboard(project_id: int, user: dict = Depends(CLIENT_ONLY)):
 
 @app.post("/client/alerts/{alert_id}/decision")
 def client_decision(alert_id: int, body: ClientDecisionIn, request: Request, user: dict = Depends(CLIENT_ONLY)):
-    alert = fetch_one(
-        "SELECT a.* FROM scope_alerts a JOIN projects p ON p.id = a.project_id WHERE a.id = %s AND p.client_id = %s",
-        (alert_id, user["id"]),
-    )
+    alert = fetch_one("SELECT * FROM scope_alerts WHERE id = %s", (alert_id,))
     if not alert or alert["approval_status"] not in ("SENT_TO_CLIENT", "APPROVED", "REJECTED"):
         raise HTTPException(404, "Change request not found")
+    get_client_project(alert["project_id"], user)
     if alert["approval_status"] != "SENT_TO_CLIENT":
         raise HTTPException(409, "This change request has already been resolved")
     with transaction() as cur:
@@ -1429,12 +1603,13 @@ def client_voice_note(
 @app.get("/client/voice-notes/{note_id}/audio")
 def client_voice_note_audio(note_id: int, user: dict = Depends(CLIENT_ONLY)):
     note = fetch_one(
-        """SELECT v.* FROM voice_notes v JOIN projects p ON p.id = v.project_id
-           WHERE v.id = %s AND v.uploaded_by = %s AND p.client_id = %s AND v.source_channel = 'CLIENT_PORTAL'""",
-        (note_id, user["id"], user["id"]),
+        """SELECT v.* FROM voice_notes v
+           WHERE v.id = %s AND v.uploaded_by = %s AND v.source_channel = 'CLIENT_PORTAL'""",
+        (note_id, user["id"]),
     )
     if not note:
         raise HTTPException(404, "Voice note not found")
+    get_client_project(note["project_id"], user)
     if not note["audio_file_path"]:
         raise HTTPException(404, "This note has no audio")
     path = (BASE_DIR / note["audio_file_path"]).resolve()

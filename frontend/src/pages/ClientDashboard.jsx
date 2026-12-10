@@ -12,6 +12,7 @@ import {
   Link2,
   LogOut,
   Mic,
+  RefreshCw,
   Send,
   Square,
   Upload,
@@ -48,6 +49,7 @@ export default function ClientDashboard() {
   // Organization link form (when client has no projects yet)
   const [linkForm, setLinkForm] = useState({ org_code: '', company_name: user?.company_name || '' })
   const [linkingOrg, setLinkingOrg] = useState(false)
+  const [showOrgForm, setShowOrgForm] = useState(false)
 
   // Voice Note / Request Bridge
   const [voiceText, setVoiceText] = useState('')
@@ -72,8 +74,11 @@ export default function ClientDashboard() {
       try {
         const list = await apiRequest('/client/projects')
         setProjectsPayload(list)
-        const pid = projectIdOverride ?? selectedProjectId ?? list.projects?.[0]?.id ?? null
-        if (pid && pid !== selectedProjectId) setSelectedProjectId(pid)
+        const pid =
+          projectIdOverride === null
+            ? (list.projects?.[0]?.id ?? null)
+            : (projectIdOverride ?? selectedProjectId ?? list.projects?.[0]?.id ?? null)
+        if (pid !== selectedProjectId) setSelectedProjectId(pid)
         if (pid) {
           const dash = await apiRequest(`/client/projects/${pid}/dashboard`)
           setDashboard(dash)
@@ -108,8 +113,10 @@ export default function ClientDashboard() {
         },
       })
       applyAuthPayload(authPayload)
+      setSelectedProjectId(null)
       showToast(`Linked to ${authPayload.user.organization?.name || linkForm.org_code.toUpperCase()}!`)
-      await loadClientData()
+      await loadClientData(null)
+      setShowOrgForm(false)
     } catch (err) {
       showToast(err.message, 'error')
     } finally {
@@ -296,51 +303,75 @@ export default function ClientDashboard() {
           <div className="max-w-2xl mx-auto space-y-6">
             <EmptyStateCard
               icon={Building2}
-              title="Link to Your Delivery Agency"
+              title={org ? `Connected to ${org.name} (${org.org_code})` : 'Link to Your Delivery Agency'}
               description={
                 org
-                  ? `You are linked to ${org.name} (${org.org_code}). Share your email (${user?.email}) with your Project Manager so they can assign your project.`
+                  ? `No active projects were found yet for ${org.name}. Once your Project Manager creates or publishes a project in this workspace, click Refresh Projects to open your Client Portal.`
                   : `Enter your agency's Workspace Code (for example HYPECODE) and share your email (${user?.email}) with your Project Manager to access live deliverables.`
+              }
+              action={
+                org ? (
+                  <div className="flex flex-wrap items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => loadClientData(null)}
+                      className="sf-btn-primary text-xs py-2.5"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      Refresh Projects
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowOrgForm((v) => !v)}
+                      className="sf-btn-secondary text-xs py-2.5"
+                    >
+                      <Link2 className="w-3.5 h-3.5" />
+                      {showOrgForm ? 'Hide Workspace Code' : 'Change Workspace Code'}
+                    </button>
+                  </div>
+                ) : null
               }
             />
 
-            <form onSubmit={handleLinkOrg} className="sf-card p-6 space-y-4">
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <Link2 className="w-4 h-4 text-emerald-400" />
-                {org ? 'Update Linked Organization Code' : 'Connect Organization Workspace Code'}
-              </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-                    Workspace Code *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    minLength={3}
-                    value={linkForm.org_code}
-                    onChange={(e) => setLinkForm({ ...linkForm, org_code: e.target.value.toUpperCase() })}
-                    placeholder="HYPECODE"
-                    className="sf-input uppercase font-mono"
-                  />
+            {(showOrgForm || !org) && (
+              <form onSubmit={handleLinkOrg} className="sf-card p-6 space-y-4">
+                <h3 className="text-base font-bold text-white flex items-center gap-2">
+                  <Link2 className="w-4 h-4 text-emerald-400" />
+                  {org ? 'Update Linked Organization Code' : 'Connect Organization Workspace Code'}
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                      Workspace Code *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      minLength={3}
+                      value={linkForm.org_code}
+                      onChange={(e) => setLinkForm({ ...linkForm, org_code: e.target.value.toUpperCase() })}
+                      placeholder="HYPECODE"
+                      className="sf-input uppercase font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                      Company Name
+                    </label>
+                    <input
+                      type="text"
+                      value={linkForm.company_name}
+                      onChange={(e) => setLinkForm({ ...linkForm, company_name: e.target.value })}
+                      placeholder="LankaMart Retail"
+                      className="sf-input"
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-                    Company Name
-                  </label>
-                  <input
-                    type="text"
-                    value={linkForm.company_name}
-                    onChange={(e) => setLinkForm({ ...linkForm, company_name: e.target.value })}
-                    placeholder="LankaMart Retail"
-                    className="sf-input"
-                  />
-                </div>
-              </div>
-              <button type="submit" disabled={linkingOrg} className="sf-btn-primary">
-                {linkingOrg ? 'Linking...' : 'Link Organization'}
-              </button>
-            </form>
+                <button type="submit" disabled={linkingOrg} className="sf-btn-primary">
+                  {linkingOrg ? 'Linking...' : 'Link Organization'}
+                </button>
+              </form>
+            )}
           </div>
         ) : (
           <>
