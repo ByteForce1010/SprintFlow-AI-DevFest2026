@@ -28,28 +28,26 @@ export function formatDateTime(value) {
 }
 
 export function SprintFlowLogo({ size = 'md' }) {
-  const iconSize = size === 'lg' ? 'w-11 h-11' : 'w-9 h-9'
-  const textSize = size === 'lg' ? 'text-2xl' : 'text-lg'
+  const isLg = size === 'lg'
+  const iconSize = isLg ? 'w-12 h-12' : 'w-9 h-9'
+  const textSize = isLg ? 'text-[1.8rem] leading-none' : 'text-xl leading-none'
+  const gapSize = isLg ? 'gap-3' : 'gap-2.5'
+
   return (
-    <div className="inline-flex items-center gap-2.5 select-none">
-      <div
-        className={`${iconSize} rounded-xl bg-gradient-to-br from-[#6366F1] to-[#8B5CF6] p-2 shadow-lg shadow-indigo-500/30 flex items-center justify-center`}
-      >
-        <svg viewBox="0 0 24 24" fill="none" className="w-full h-full text-white">
-          <path
-            d="M14.5 3.5c3.5 0 6 2.5 6 6 0 4.5-4.5 9-9 9l-2.5 2.5-1.5-4.5L3 15l2.5-2.5c0-4.5 4.5-9 9-9Z"
-            stroke="currentColor"
-            strokeWidth="1.9"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <circle cx="14.5" cy="9.5" r="2" fill="currentColor" />
-          <path d="M5 19l2-2" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
-        </svg>
-      </div>
-      <div className="leading-tight">
-        <span className={`${textSize} font-bold tracking-tight bg-gradient-to-r from-white via-indigo-100 to-violet-300 bg-clip-text text-transparent`}>
-          SprintFlow AI
+    <div className={`inline-flex items-center ${gapSize} select-none`}>
+      <img
+        src="/images/sprintflow-logo.svg"
+        alt="SprintFlow AI"
+        className={`${iconSize} object-contain shrink-0 drop-shadow-[0_0_12px_rgba(99,102,241,0.45)]`}
+      />
+      <div className="leading-none">
+        <span
+          className={`${textSize} font-['Plus_Jakarta_Sans',Inter,sans-serif] font-extrabold tracking-[-0.03em]`}
+        >
+          <span className="text-white">SprintFlow</span>{' '}
+          <span className="bg-gradient-to-r from-[#8B5CF6] via-[#60A5FA] to-[#38BDF8] bg-clip-text text-transparent">
+            AI
+          </span>
         </span>
       </div>
     </div>
