@@ -48,43 +48,48 @@ export default function SelectAccountType() {
   }
 
   return (
-    <div className="relative min-h-screen flex flex-col items-center justify-center p-4 lg:p-8">
+    <div className="relative min-h-[100dvh] flex flex-col items-center justify-center p-3.5 sm:p-6 lg:p-8">
       <PageBackdrop image="/images/bg-auth.png" />
       <div className="relative z-10 w-full max-w-4xl sf-fade-in">
-        <div className="flex items-center justify-between gap-3 mb-6">
-          <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 mb-5 sm:mb-6">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={handleBackToAuth}
-              className="sf-btn-secondary py-1.5 px-3 text-xs"
+              className="sf-btn-secondary py-1.5 px-2.5 sm:px-3 text-xs shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               Back
             </button>
-            <SprintFlowLogo />
+            <div className="sm:hidden">
+              <SprintFlowLogo size="sm" />
+            </div>
+            <div className="hidden sm:block">
+              <SprintFlowLogo />
+            </div>
           </div>
-          <div className="flex items-center gap-3">
-            <span className="text-xs text-slate-400 hidden sm:inline">Signed in as {user?.email}</span>
-            <button type="button" onClick={logout} className="sf-btn-secondary py-1.5 px-3 text-xs">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <span className="text-xs text-slate-400 hidden md:inline">Signed in as {user?.email}</span>
+            <button type="button" onClick={logout} className="sf-btn-secondary py-1.5 px-2.5 sm:px-3 text-xs shrink-0">
               <LogOut className="w-3.5 h-3.5" />
               Sign Out
             </button>
           </div>
         </div>
 
-        <div className="sf-card p-6 sm:p-10">
+        <div className="sf-card p-5 sm:p-10">
           {/* Stepper */}
           <div className="flex items-center justify-center gap-3 mb-4">
             <span className="rounded-full bg-indigo-500/20 border border-indigo-500/40 px-3 py-1 text-xs font-semibold text-indigo-300">
               Step 1 of 3
             </span>
-            <div className="h-1.5 w-32 rounded-full bg-[#262952] overflow-hidden">
+            <div className="h-1.5 w-28 sm:w-32 rounded-full bg-[#262952] overflow-hidden">
               <div className="h-full w-1/3 bg-gradient-to-r from-[#6366F1] to-[#8B5CF6]" />
             </div>
           </div>
 
           <div className="text-center max-w-xl mx-auto">
-            <h1 className="text-2xl sm:text-3xl font-bold text-white">Choose how you&apos;ll use SprintFlow AI</h1>
+            <h1 className="text-xl sm:text-3xl font-bold text-white">Choose how you&apos;ll use SprintFlow AI</h1>
             <p className="text-sm text-slate-400 mt-2">
               Your selection tailors your workspace, permissions, and onboarding path.
             </p>
@@ -97,11 +102,11 @@ export default function SelectAccountType() {
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mt-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5 mt-6 sm:mt-8">
             {/* Organization Card */}
             <div
               onClick={() => setSelected('ORGANIZATION')}
-              className={`cursor-pointer rounded-2xl p-6 border backdrop-blur-xl transition-all flex flex-col justify-between ${selected === 'ORGANIZATION'
+              className={`cursor-pointer rounded-2xl p-5 sm:p-6 border backdrop-blur-xl transition-all flex flex-col justify-between ${selected === 'ORGANIZATION'
                   ? 'bg-indigo-500/15 border-indigo-400/70 shadow-glow'
                   : 'glass-subcard hover:border-indigo-400/40'
                 }`}
@@ -134,7 +139,7 @@ export default function SelectAccountType() {
             {/* Client Card */}
             <div
               onClick={() => setSelected('CLIENT')}
-              className={`cursor-pointer rounded-2xl p-6 border backdrop-blur-xl transition-all flex flex-col justify-between ${selected === 'CLIENT'
+              className={`cursor-pointer rounded-2xl p-5 sm:p-6 border backdrop-blur-xl transition-all flex flex-col justify-between ${selected === 'CLIENT'
                   ? 'bg-emerald-500/15 border-emerald-400/70 shadow-[0_0_28px_rgba(16,185,129,0.2)]'
                   : 'glass-subcard hover:border-emerald-400/40'
                 }`}

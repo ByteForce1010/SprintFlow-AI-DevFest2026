@@ -229,49 +229,85 @@ export default function ClientDashboard() {
   const org = projectsPayload?.organization || user?.organization
 
   return (
-    <div className="relative min-h-screen flex flex-col">
+    <div className="relative min-h-[100dvh] flex flex-col">
       <PageBackdrop image="/images/bg-client.png" />
 
       {/* Clean Glass Client Header */}
-      <header className="sticky top-0 z-30 glass-header border-b px-5 lg:px-10 py-4">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3 sm:gap-4">
-            <button
-              type="button"
-              onClick={() => {
-                logout()
-                navigate('/auth')
-              }}
-              title="Back to Sign In"
-              className="sf-btn-secondary py-2 px-3 text-xs"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              Back
-            </button>
-            <SprintFlowLogo />
-            {org?.name && (
-              <div className="hidden md:flex items-center gap-2.5 rounded-xl bg-gradient-to-b from-[#1A1D3D] to-[#141632] border border-[#2B2F5E] px-3 py-1.5 shadow-sm">
-                <div className="w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-400/25 flex items-center justify-center shrink-0">
-                  <Building2 className="w-3.5 h-3.5 text-emerald-300" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-[9px] font-semibold uppercase tracking-wider text-slate-400 leading-none">
-                    Workspace
-                  </p>
-                  <p className="text-xs font-semibold text-white leading-tight truncate max-w-[200px] mt-0.5" title={org.name}>
-                    {org.name}
-                  </p>
-                </div>
+      <header className="sticky top-0 z-30 glass-header border-b px-3.5 sm:px-5 lg:px-10 py-3 sm:py-4">
+        <div className="max-w-7xl mx-auto space-y-2.5 md:space-y-0">
+          <div className="flex items-center justify-between gap-2 sm:gap-4">
+            <div className="flex items-center gap-2 sm:gap-4 min-w-0">
+              <button
+                type="button"
+                onClick={() => {
+                  logout()
+                  navigate('/auth')
+                }}
+                title="Back to Sign In"
+                className="sf-btn-secondary py-1.5 sm:py-2 px-2.5 sm:px-3 text-xs shrink-0"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                Back
+              </button>
+              <div className="sm:hidden">
+                <SprintFlowLogo size="sm" />
               </div>
-            )}
+              <div className="hidden sm:block">
+                <SprintFlowLogo />
+              </div>
+              {org?.name && (
+                <div className="hidden lg:flex items-center gap-2.5 rounded-xl bg-gradient-to-b from-[#1A1D3D] to-[#141632] border border-[#2B2F5E] px-3 py-1.5 shadow-sm">
+                  <div className="w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-400/25 flex items-center justify-center shrink-0">
+                    <Building2 className="w-3.5 h-3.5 text-emerald-300" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[9px] font-semibold uppercase tracking-wider text-slate-400 leading-none">
+                      Workspace
+                    </p>
+                    <p className="text-xs font-semibold text-white leading-tight truncate max-w-[200px] mt-0.5" title={org.name}>
+                      {org.name}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+              {projects.length > 0 && (
+                <select
+                  value={selectedProjectId || ''}
+                  onChange={(e) => setSelectedProjectId(Number(e.target.value))}
+                  className="hidden md:block sf-input w-auto max-w-[260px] py-2 text-xs font-semibold"
+                >
+                  {projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              <div className="text-right hidden xl:block">
+                <p className="text-sm font-semibold text-white">{user?.full_name}</p>
+                <p className="text-xs text-emerald-300">
+                  {user?.company_name || projectsPayload?.company_name || org?.name || 'Client Stakeholder'}
+                </p>
+              </div>
+
+              <button type="button" onClick={() => logout()} className="sf-btn-secondary py-1.5 sm:py-2 px-2.5 sm:px-3 text-xs shrink-0">
+                <LogOut className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Sign Out</span>
+              </button>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            {projects.length > 0 && (
+          {projects.length > 0 && (
+            <div className="md:hidden">
               <select
+                aria-label="Select project"
                 value={selectedProjectId || ''}
                 onChange={(e) => setSelectedProjectId(Number(e.target.value))}
-                className="sf-input w-auto py-2 text-xs font-semibold"
+                className="sf-input w-full py-2 text-xs font-semibold"
               >
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -279,24 +315,12 @@ export default function ClientDashboard() {
                   </option>
                 ))}
               </select>
-            )}
-
-            <div className="text-right hidden sm:block">
-              <p className="text-sm font-semibold text-white">{user?.full_name}</p>
-              <p className="text-xs text-emerald-300">
-                {user?.company_name || projectsPayload?.company_name || org?.name || 'Client Stakeholder'}
-              </p>
             </div>
-
-            <button type="button" onClick={() => logout()} className="sf-btn-secondary py-2 px-3 text-xs">
-              <LogOut className="w-3.5 h-3.5" />
-              Sign Out
-            </button>
-          </div>
+          )}
         </div>
       </header>
 
-      <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto p-5 lg:p-8 space-y-6">
+      <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto p-3.5 sm:p-5 lg:p-8 space-y-5 sm:space-y-6">
         {loading ? (
           <DashboardSkeleton cards={3} />
         ) : !dashboard ? (
@@ -376,12 +400,12 @@ export default function ClientDashboard() {
         ) : (
           <>
             {/* Project Hero */}
-            <div className="sf-card p-6 flex flex-wrap items-center justify-between gap-4">
-              <div>
+            <div className="sf-card p-4 sm:p-6 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+              <div className="min-w-0">
                 <p className="text-xs font-semibold uppercase tracking-wider text-emerald-300">
                   {dashboard.project.organization_name} · PM: {dashboard.project.pm_name || 'Assigned PM'}
                 </p>
-                <h1 className="text-2xl font-bold text-white mt-1">{dashboard.project.name}</h1>
+                <h1 className="text-xl sm:text-2xl font-bold text-white mt-1">{dashboard.project.name}</h1>
                 {dashboard.project.description && (
                   <p className="text-sm text-slate-400 mt-1 max-w-3xl">{dashboard.project.description}</p>
                 )}
@@ -390,19 +414,19 @@ export default function ClientDashboard() {
             </div>
 
             {/* Top 3 Glass Client KPI Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sf-fade-in">
-              <div className="glass-card p-5 bg-gradient-to-br from-emerald-500/20 via-transparent to-transparent border-emerald-400/30">
-                <p className="text-xs font-semibold uppercase tracking-wider text-emerald-300">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-5 sf-fade-in">
+              <div className="glass-card p-4 sm:p-5 bg-gradient-to-br from-emerald-500/20 via-transparent to-transparent border-emerald-400/30">
+                <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-emerald-300">
                   Overall Project Progress
                 </p>
-                <p className="text-3xl font-extrabold text-white mt-2 tabular-nums">{dashboard.kpis.progress_pct}%</p>
+                <p className="text-2xl sm:text-3xl font-extrabold text-white mt-1.5 sm:mt-2 tabular-nums">{dashboard.kpis.progress_pct}%</p>
                 <p className="text-xs text-slate-300/80 mt-1 tabular-nums">
                   {dashboard.kpis.completed_count} of {dashboard.kpis.total_count} visible deliverables completed
                 </p>
               </div>
 
-              <div className="glass-card p-5 bg-gradient-to-br from-indigo-500/20 via-transparent to-transparent border-indigo-400/30">
-                <p className="text-xs font-semibold uppercase tracking-wider text-indigo-300">Contract Status</p>
+              <div className="glass-card p-4 sm:p-5 bg-gradient-to-br from-indigo-500/20 via-transparent to-transparent border-indigo-400/30">
+                <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-indigo-300">Contract Status</p>
                 <div className="mt-2">
                   <StatusBadge status={dashboard.kpis.contract_status} />
                 </div>
@@ -411,11 +435,11 @@ export default function ClientDashboard() {
                 </p>
               </div>
 
-              <div className="glass-scope-alert rounded-2xl p-5">
-                <p className="text-xs font-semibold uppercase tracking-wider text-amber-300">
+              <div className="glass-scope-alert rounded-2xl p-4 sm:p-5">
+                <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-amber-300">
                   Pending Change Requests
                 </p>
-                <p className="text-3xl font-extrabold text-white mt-2 tabular-nums">{dashboard.kpis.pending_cr_count}</p>
+                <p className="text-2xl sm:text-3xl font-extrabold text-white mt-1.5 sm:mt-2 tabular-nums">{dashboard.kpis.pending_cr_count}</p>
                 <p className="text-xs text-amber-200/85 mt-1 tabular-nums">
                   +{formatHours(dashboard.kpis.pending_cr_hours)} awaiting your approval
                 </p>
@@ -423,18 +447,18 @@ export default function ClientDashboard() {
             </div>
 
             {/* Project Milestone Timeline */}
-            <div className="sf-card p-6">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-400 mb-5">
+            <div className="sf-card p-4 sm:p-6">
+              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-400 mb-4 sm:mb-5">
                 Project Milestone Timeline
               </h2>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-4">
                 {dashboard.timeline.phases.map((phase, idx) => {
                   const done = idx < dashboard.timeline.current_index
                   const current = idx === dashboard.timeline.current_index
                   return (
                     <div
                       key={phase}
-                      className={`rounded-xl border p-3.5 flex items-center gap-3 ${current
+                      className={`rounded-xl border p-3 sm:p-3.5 flex items-center gap-2.5 sm:gap-3 ${current
                         ? 'bg-emerald-500/20 border-emerald-400/55 text-white backdrop-blur-md'
                         : done
                           ? 'bg-indigo-500/15 border-indigo-400/40 text-indigo-100 backdrop-blur-md'
@@ -442,11 +466,11 @@ export default function ClientDashboard() {
                         }`}
                     >
                       <CheckCircle2
-                        className={`w-5 h-5 shrink-0 ${current ? 'text-emerald-400' : done ? 'text-indigo-400' : 'text-slate-600'
+                        className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${current ? 'text-emerald-400' : done ? 'text-indigo-400' : 'text-slate-600'
                           }`}
                       />
-                      <div>
-                        <p className="text-xs font-bold">{phase}</p>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold truncate">{phase}</p>
                         <p className="text-[11px] opacity-80">
                           {done ? 'Completed' : current ? 'Current Phase' : 'Upcoming'}
                         </p>
@@ -459,21 +483,21 @@ export default function ClientDashboard() {
 
             {/* Change Request Quotes & Approvals */}
             {dashboard.quotes.length > 0 && (
-              <div className="sf-card p-6 space-y-4">
-                <h2 className="text-lg font-bold text-white">Change Request Quotes &amp; Approvals</h2>
+              <div className="sf-card p-4 sm:p-6 space-y-4">
+                <h2 className="text-base sm:text-lg font-bold text-white">Change Request Quotes &amp; Approvals</h2>
                 <div className="space-y-3">
                   {dashboard.quotes.map((q) => {
                     const expanded = expandedQuoteId === q.id
                     return (
                       <div
                         key={q.id}
-                        className={`rounded-2xl p-5 space-y-3 ${q.approval_status === 'SENT_TO_CLIENT'
+                        className={`rounded-2xl p-4 sm:p-5 space-y-3 ${q.approval_status === 'SENT_TO_CLIENT'
                           ? 'glass-scope-alert'
                           : 'glass-subcard'
                           }`}
                       >
-                        <div className="flex flex-wrap items-start justify-between gap-4">
-                          <div>
+                        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-start justify-between gap-3.5 sm:gap-4">
+                          <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="rounded-lg bg-amber-500/20 border border-amber-500/40 px-2.5 py-0.5 text-xs font-bold text-amber-300">
                                 +{formatHours(q.extra_hours)}
@@ -484,11 +508,11 @@ export default function ClientDashboard() {
                             <p className="text-sm text-slate-300 mt-1.5">{q.summary}</p>
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
                             <button
                               type="button"
                               onClick={() => setExpandedQuoteId(expanded ? null : q.id)}
-                              className="sf-btn-secondary py-2 px-3 text-xs"
+                              className="sf-btn-secondary py-2 px-3 text-xs w-full sm:w-auto"
                             >
                               {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                               {expanded ? 'Hide PM Email' : 'Read PM Message'}
@@ -500,7 +524,7 @@ export default function ClientDashboard() {
                                   type="button"
                                   disabled={decidingAlertId === q.id}
                                   onClick={() => handleQuoteDecision(q.id, 'APPROVE')}
-                                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-3.5 py-2 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed"
+                                  className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-3.5 py-2 min-h-[40px] text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
                                   {decidingAlertId === q.id ? <Spinner className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />}
                                   {decidingAlertId === q.id ? 'Processing...' : 'Approve Quote & Add to Sprint'}
@@ -509,7 +533,7 @@ export default function ClientDashboard() {
                                   type="button"
                                   disabled={decidingAlertId === q.id}
                                   onClick={() => handleQuoteDecision(q.id, 'DECLINE')}
-                                  className="sf-btn-secondary py-2 px-3 text-xs text-rose-300 hover:border-rose-500/40"
+                                  className="sf-btn-secondary py-2 px-3 text-xs text-rose-300 hover:border-rose-500/40 w-full sm:w-auto"
                                 >
                                   <XCircle className="w-4 h-4" />
                                   Decline
@@ -532,9 +556,9 @@ export default function ClientDashboard() {
             )}
 
             {/* Approved Scope Checklist + Live Deliverables */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              <div className="lg:col-span-5 sf-card p-6 space-y-4">
-                <h2 className="text-lg font-bold text-white">Approved Scope Checklist</h2>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
+              <div className="lg:col-span-5 sf-card p-4 sm:p-6 space-y-4">
+                <h2 className="text-base sm:text-lg font-bold text-white">Approved Scope Checklist</h2>
                 <p className="text-xs text-slate-400 leading-relaxed">{dashboard.project.baseline_scope_summary}</p>
                 <ul className="space-y-2">
                   {dashboard.scope_items.map((item) => (
@@ -553,8 +577,8 @@ export default function ClientDashboard() {
                 </ul>
               </div>
 
-              <div className="lg:col-span-7 sf-card p-6 space-y-4">
-                <h2 className="text-lg font-bold text-white">
+              <div className="lg:col-span-7 sf-card p-4 sm:p-6 space-y-4">
+                <h2 className="text-base sm:text-lg font-bold text-white">
                   Live Deliverable Tracker ({dashboard.deliverables.length})
                 </h2>
                 <div className="space-y-3 max-h-[420px] overflow-y-auto pr-1">
@@ -594,23 +618,23 @@ export default function ClientDashboard() {
             </div>
 
             {/* Client -> PM Bridge: Voice Notes & Meetings */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
               {/* Send Voice Note / Request */}
-              <div className="lg:col-span-6 sf-card p-6 space-y-5">
+              <div className="lg:col-span-6 sf-card p-4 sm:p-6 space-y-4 sm:space-y-5">
                 <div>
-                  <h2 className="text-lg font-bold text-white">Send Voice Note / Request to PM</h2>
+                  <h2 className="text-base sm:text-lg font-bold text-white">Send Voice Note / Request to PM</h2>
                   <p className="text-xs text-slate-400 mt-1">
                     Record directly from your microphone, upload an audio file, or type a request.
                   </p>
                 </div>
 
                 <form onSubmit={handleSendVoiceNote} className="space-y-4">
-                  <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 sm:gap-3">
                     {!recording ? (
                       <button
                         type="button"
                         onClick={startRecording}
-                        className="inline-flex items-center gap-2 rounded-xl bg-rose-500/20 border border-rose-500/40 px-4 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-500/30"
+                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-rose-500/20 border border-rose-500/40 px-4 py-2 min-h-[40px] text-xs font-semibold text-rose-200 hover:bg-rose-500/30"
                       >
                         <Mic className="w-4 h-4" />
                         Record Voice Note
@@ -619,14 +643,14 @@ export default function ClientDashboard() {
                       <button
                         type="button"
                         onClick={stopRecording}
-                        className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white animate-pulse"
+                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2 min-h-[40px] text-xs font-semibold text-white animate-pulse"
                       >
                         <Square className="w-3.5 h-3.5" />
                         Stop ({recordSeconds}s)
                       </button>
                     )}
 
-                    <label className="sf-btn-secondary py-2 px-3 text-xs cursor-pointer">
+                    <label className="sf-btn-secondary py-2 px-3 text-xs cursor-pointer w-full sm:w-auto">
                       <Upload className="w-3.5 h-3.5" />
                       Upload Audio (.mp3/.wav)
                       <input
@@ -704,9 +728,9 @@ export default function ClientDashboard() {
               </div>
 
               {/* Request a Meeting with PM */}
-              <div className="lg:col-span-6 sf-card p-6 space-y-5">
+              <div className="lg:col-span-6 sf-card p-4 sm:p-6 space-y-4 sm:space-y-5">
                 <div>
-                  <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                  <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
                     <Calendar className="w-5 h-5 text-emerald-400" />
                     Request a Meeting with PM
                   </h2>

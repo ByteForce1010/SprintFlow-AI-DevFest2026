@@ -67,8 +67,8 @@ export function PmAiAnalysisTab({ project, onAnalysisComplete, onOpenAlerts, sho
   }
 
   return (
-    <div className="space-y-6">
-      <div className="sf-card p-6">
+    <div className="space-y-5 sm:space-y-6">
+      <div className="sf-card p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <div>
             <h2 className="text-lg font-bold text-white flex items-center gap-2">
@@ -157,11 +157,11 @@ export function PmAiAnalysisTab({ project, onAnalysisComplete, onOpenAlerts, sho
               placeholder="Paste client call transcript or meeting notes here... (Emails, NICs, cards &amp; LK phone numbers are automatically masked before Gemini inference)"
               className="sf-input flex-1"
             />
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="mt-4 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3">
               <span className="text-xs text-slate-400">
                 Exclusions watched: <span className="text-amber-300">{project.explicit_exclusions || 'Baseline contract only'}</span>
               </span>
-              <button type="submit" disabled={analyzing} className="sf-btn-primary">
+              <button type="submit" disabled={analyzing} className="sf-btn-primary w-full sm:w-auto">
                 <Sparkles className="w-4 h-4" />
                 {analyzing ? 'Running Guardrails & Gemini...' : 'Analyze & Extract Sprint Tasks'}
               </button>
@@ -171,11 +171,11 @@ export function PmAiAnalysisTab({ project, onAnalysisComplete, onOpenAlerts, sho
       </div>
 
       {result && (
-        <div className="sf-card p-6 space-y-5 border-indigo-500/40">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="sf-card p-4 sm:p-6 space-y-5 border-indigo-500/40">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3">
             <div>
               <h3 className="text-base font-bold text-white">Analysis Complete</h3>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
                 Model: <span className="text-indigo-300 font-mono">{result.model_used}</span> · Latency:{' '}
                 <span className="text-slate-200">{result.latency_ms} ms</span> · PII Masked:{' '}
                 <span className="text-emerald-300 font-semibold">{result.pii_redacted_count}</span> · PM Time Saved:{' '}
@@ -183,8 +183,8 @@ export function PmAiAnalysisTab({ project, onAnalysisComplete, onOpenAlerts, sho
               </p>
             </div>
             {result.scope_alert && (
-              <button type="button" onClick={onOpenAlerts} className="inline-flex items-center gap-2 rounded-xl bg-amber-500/20 border border-amber-500/45 px-3.5 py-2 text-xs font-semibold text-amber-300 hover:bg-amber-500/30">
-                <AlertTriangle className="w-4 h-4" />
+              <button type="button" onClick={onOpenAlerts} className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500/20 border border-amber-500/45 px-3.5 py-2 text-xs font-semibold text-amber-300 hover:bg-amber-500/30">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
                 Scope Alert Flagged (+{formatHours(result.scope_alert.extra_hours)}) &rarr; Review Email
               </button>
             )}
@@ -293,7 +293,7 @@ export function PmInboxTab({ project, onChanged, showToast }) {
           <div className="sf-card p-8 text-center text-sm text-slate-400">No client voice notes submitted yet.</div>
         ) : (
           inbox.voice_notes.map((vn) => (
-            <div key={vn.id} className="sf-card p-5 space-y-3">
+            <div key={vn.id} className="sf-card p-4 sm:p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-sm font-semibold text-white">
@@ -328,7 +328,7 @@ export function PmInboxTab({ project, onChanged, showToast }) {
                     type="button"
                     disabled={processingId === vn.id}
                     onClick={() => handleProcessNote(vn.id)}
-                    className="sf-btn-primary text-xs py-2"
+                    className="sf-btn-primary text-xs py-2 w-full sm:w-auto"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
                     {processingId === vn.id ? 'Processing with Gemini...' : 'Extract Tasks & Check Scope'}
@@ -351,9 +351,9 @@ export function PmInboxTab({ project, onChanged, showToast }) {
           <div className="sf-card p-8 text-center text-sm text-slate-400">No meeting requests yet.</div>
         ) : (
           inbox.meetings.map((m) => (
-            <div key={m.id} className="sf-card p-5 space-y-3">
-              <div className="flex items-start justify-between gap-2">
-                <div>
+            <div key={m.id} className="sf-card p-4 sm:p-5 space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
                   <p className="text-sm font-semibold text-white">{m.topic}</p>
                   <p className="text-xs text-slate-400 mt-0.5">
                     {m.client_name || 'Client'} · {formatDateTime(m.requested_datetime)}
@@ -373,12 +373,12 @@ export function PmInboxTab({ project, onChanged, showToast }) {
                     placeholder="https://meet.google.com/..."
                     className="sf-input py-2 text-xs"
                   />
-                  <div className="flex gap-2">
+                  <div className="flex flex-col sm:flex-row gap-2">
                     <button
                       type="button"
                       disabled={busyMeetingId === m.id}
                       onClick={() => handleMeeting(m.id, 'CONFIRM')}
-                      className="sf-btn-primary flex-1 py-2 text-xs"
+                      className="sf-btn-primary flex-1 py-2 text-xs w-full sm:w-auto"
                     >
                       {busyMeetingId === m.id ? <Spinner className="w-3.5 h-3.5" /> : <Video className="w-3.5 h-3.5" />}
                       {busyMeetingId === m.id ? 'Saving...' : 'Confirm & Send Link'}
@@ -387,7 +387,7 @@ export function PmInboxTab({ project, onChanged, showToast }) {
                       type="button"
                       disabled={busyMeetingId === m.id}
                       onClick={() => handleMeeting(m.id, 'DECLINE')}
-                      className="sf-btn-secondary py-2 px-3 text-xs text-rose-300 hover:border-rose-500/40"
+                      className="sf-btn-secondary py-2 px-3 text-xs text-rose-300 hover:border-rose-500/40 w-full sm:w-auto"
                     >
                       <XCircle className="w-3.5 h-3.5" />
                       Decline
@@ -400,9 +400,9 @@ export function PmInboxTab({ project, onChanged, showToast }) {
                     href={m.meeting_link}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 text-xs text-emerald-300 hover:underline"
+                    className="inline-flex items-center gap-1.5 text-xs text-emerald-300 hover:underline break-all"
                   >
-                    <Video className="w-3.5 h-3.5" />
+                    <Video className="w-3.5 h-3.5 shrink-0" />
                     {m.meeting_link}
                   </a>
                 )
@@ -475,12 +475,12 @@ export function PmScopeAlertsTab({ project, onOpenEmailModal, onChanged, showToa
           {data.alerts.map((alert) => (
             <div
               key={alert.id}
-              className={`p-6 space-y-4 ${alert.approval_status === 'PENDING_PM_REVIEW' ? 'glass-scope-alert rounded-2xl' : 'sf-card'
+              className={`p-4 sm:p-6 space-y-4 ${alert.approval_status === 'PENDING_PM_REVIEW' ? 'glass-scope-alert rounded-2xl' : 'sf-card'
                 }`}
             >
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-start justify-between gap-4">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-lg bg-amber-500/20 border border-amber-500/40 px-2.5 py-1 text-xs font-bold text-amber-300">
                       +{formatHours(alert.extra_hours)}
                     </span>
@@ -488,7 +488,7 @@ export function PmScopeAlertsTab({ project, onOpenEmailModal, onChanged, showToa
                     <StatusBadge status={alert.approval_status} />
                   </div>
                   <p className="text-sm text-slate-300 mt-2">{alert.summary}</p>
-                  <div className="flex flex-wrap items-center gap-4 mt-2.5 text-xs text-slate-400">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-2.5 text-xs text-slate-400">
                     <span>
                       Violated Clause:{' '}
                       <strong className="text-amber-300">{alert.violated_baseline_clause || 'Baseline Scope'}</strong>
@@ -500,11 +500,11 @@ export function PmScopeAlertsTab({ project, onOpenEmailModal, onChanged, showToa
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
                   <button
                     type="button"
                     onClick={() => onOpenEmailModal(alert, data.client, loadAlerts)}
-                    className="sf-btn-primary text-xs py-2"
+                    className="sf-btn-primary text-xs py-2 w-full sm:w-auto"
                   >
                     <Mail className="w-3.5 h-3.5" />
                     {alert.approval_status === 'PENDING_PM_REVIEW' ? 'Review & Send Quote' : 'View Sent Email'}
@@ -514,7 +514,7 @@ export function PmScopeAlertsTab({ project, onOpenEmailModal, onChanged, showToa
                       type="button"
                       disabled={withdrawingAlertId === alert.id}
                       onClick={() => handleWithdraw(alert.id)}
-                      className="sf-btn-secondary text-xs py-2 text-rose-300 hover:border-rose-500/40"
+                      className="sf-btn-secondary text-xs py-2 text-rose-300 hover:border-rose-500/40 w-full sm:w-auto"
                     >
                       {withdrawingAlertId === alert.id ? <Spinner className="w-3.5 h-3.5" /> : <Trash2 className="w-3.5 h-3.5" />}
                       {withdrawingAlertId === alert.id ? 'Withdrawing...' : 'Withdraw'}
@@ -587,9 +587,9 @@ export function PmStandupTab({ project, showToast }) {
   if (loading && !digest) return <div className="sf-card p-8 text-center text-slate-400">Generating AI Standup Digest...</div>
 
   return (
-    <div className="space-y-6">
-      <div className="sf-card p-6">
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
+    <div className="space-y-5 sm:space-y-6">
+      <div className="sf-card p-4 sm:p-6">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 sm:gap-4 mb-5">
           <div>
             <h2 className="text-lg font-bold text-white">AI Daily Standup Digest</h2>
             <p className="text-xs text-slate-400 mt-1">
@@ -597,12 +597,12 @@ export function PmStandupTab({ project, showToast }) {
               <span className="font-mono text-indigo-300">{digest?.model_used}</span>
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <button type="button" onClick={copyDigest} className="sf-btn-secondary text-xs py-2">
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <button type="button" onClick={copyDigest} className="sf-btn-secondary text-xs py-2 flex-1 sm:flex-none">
               {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
               {copied ? 'Copied' : 'Copy Digest'}
             </button>
-            <button type="button" disabled={loading} onClick={() => loadDigest(true)} className="sf-btn-primary text-xs py-2">
+            <button type="button" disabled={loading} onClick={() => loadDigest(true)} className="sf-btn-primary text-xs py-2 flex-1 sm:flex-none">
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               Regenerate
             </button>
@@ -715,32 +715,32 @@ export function PmAuditTab({ showToast }) {
   if (!audit) return null
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="sf-card p-5">
-          <p className="text-xs uppercase tracking-wider text-slate-400 font-semibold">Total AI Inferences</p>
-          <p className="text-3xl font-bold text-white mt-2 tabular-nums">{audit.metrics.total_inferences}</p>
+    <div className="space-y-5 sm:space-y-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="sf-card p-3.5 sm:p-5">
+          <p className="text-[10px] sm:text-xs uppercase tracking-wider text-slate-400 font-semibold">Total AI Inferences</p>
+          <p className="text-2xl sm:text-3xl font-bold text-white mt-1.5 sm:mt-2 tabular-nums">{audit.metrics.total_inferences}</p>
         </div>
-        <div className="sf-card p-5">
-          <p className="text-xs uppercase tracking-wider text-slate-400 font-semibold">Avg Latency</p>
-          <p className="text-3xl font-bold text-indigo-300 mt-2 tabular-nums">{audit.metrics.avg_latency_ms} ms</p>
+        <div className="sf-card p-3.5 sm:p-5">
+          <p className="text-[10px] sm:text-xs uppercase tracking-wider text-slate-400 font-semibold">Avg Latency</p>
+          <p className="text-2xl sm:text-3xl font-bold text-indigo-300 mt-1.5 sm:mt-2 tabular-nums">{audit.metrics.avg_latency_ms} ms</p>
         </div>
-        <div className="sf-card p-5">
-          <p className="text-xs uppercase tracking-wider text-slate-400 font-semibold">PII Entities Masked</p>
-          <p className="text-3xl font-bold text-emerald-300 mt-2 tabular-nums">{audit.metrics.pii_masked}</p>
+        <div className="sf-card p-3.5 sm:p-5">
+          <p className="text-[10px] sm:text-xs uppercase tracking-wider text-slate-400 font-semibold">PII Entities Masked</p>
+          <p className="text-2xl sm:text-3xl font-bold text-emerald-300 mt-1.5 sm:mt-2 tabular-nums">{audit.metrics.pii_masked}</p>
         </div>
-        <div className="sf-card p-5">
-          <p className="text-xs uppercase tracking-wider text-slate-400 font-semibold">Injection Blocks</p>
-          <p className="text-3xl font-bold text-rose-300 mt-2 tabular-nums">{audit.metrics.injection_blocks}</p>
+        <div className="sf-card p-3.5 sm:p-5">
+          <p className="text-[10px] sm:text-xs uppercase tracking-wider text-slate-400 font-semibold">Injection Blocks</p>
+          <p className="text-2xl sm:text-3xl font-bold text-rose-300 mt-1.5 sm:mt-2 tabular-nums">{audit.metrics.injection_blocks}</p>
         </div>
       </div>
 
-      <div className="sf-card p-5 flex flex-wrap items-center gap-3">
+      <div className="sf-card p-4 sm:p-5 flex flex-wrap items-center gap-2 sm:gap-3">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 px-3 py-1 text-xs font-semibold text-emerald-300">
-          <ShieldCheck className="w-3.5 h-3.5" /> Prompt-Injection Firewall
+          <ShieldCheck className="w-3.5 h-3.5 shrink-0" /> Prompt-Injection Firewall
         </span>
         <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 px-3 py-1 text-xs font-semibold text-emerald-300">
-          <Lock className="w-3.5 h-3.5" /> PII Redaction (Email, Card, NIC, LK Mobile)
+          <Lock className="w-3.5 h-3.5 shrink-0" /> PII Redaction (Email, Card, NIC, LK Mobile)
         </span>
         <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/15 border border-indigo-500/35 px-3 py-1 text-xs font-semibold text-indigo-300">
           Audio Gate: {audit.guardrails.audio_validation}
@@ -750,57 +750,106 @@ export function PmAuditTab({ showToast }) {
         </span>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="sf-card p-5 overflow-x-auto">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+        <div className="sf-card p-4 sm:p-5 min-w-0">
           <h3 className="text-sm font-bold text-white mb-4">AI Guardrails Audit Log</h3>
-          <table className="w-full text-xs text-left">
-            <thead className="text-slate-400 border-b border-[#262952]">
-              <tr>
-                <th className="pb-2 pr-3">Action</th>
-                <th className="pb-2 pr-3">Model</th>
-                <th className="pb-2 pr-3">PII</th>
-                <th className="pb-2 pr-3">Status</th>
-                <th className="pb-2">Notes</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#262952]/70">
-              {audit.ai_logs.map((l) => (
-                <tr key={l.id}>
-                  <td className="py-2.5 pr-3 font-medium text-slate-200">{l.action_type}</td>
-                  <td className="py-2.5 pr-3 font-mono text-indigo-300">{l.model_used || '—'}</td>
-                  <td className="py-2.5 pr-3 text-emerald-300">{l.pii_redacted_count}</td>
-                  <td className="py-2.5 pr-3">
+
+          {/* Mobile Stacked Cards */}
+          <div className="md:hidden space-y-2.5">
+            {audit.ai_logs.length === 0 ? (
+              <p className="text-xs text-slate-400 text-center py-4">No AI audit entries yet.</p>
+            ) : (
+              audit.ai_logs.map((l) => (
+                <div key={l.id} className="rounded-xl glass-subcard p-3 space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-slate-100 truncate">{l.action_type}</span>
                     <StatusBadge status={l.status} />
-                  </td>
-                  <td className="py-2.5 text-slate-400 max-w-[200px] truncate">{l.notes}</td>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <span className="font-mono text-indigo-300 truncate">{l.model_used || '—'}</span>
+                    <span className="text-emerald-300 font-semibold tabular-nums">PII Masked: {l.pii_redacted_count}</span>
+                  </div>
+                  {l.notes && <p className="text-slate-400 leading-relaxed break-words">{l.notes}</p>}
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Desktop Table */}
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full min-w-[480px] text-xs text-left">
+              <thead className="text-slate-400 border-b border-[#262952]">
+                <tr>
+                  <th className="pb-2 pr-3">Action</th>
+                  <th className="pb-2 pr-3">Model</th>
+                  <th className="pb-2 pr-3">PII</th>
+                  <th className="pb-2 pr-3">Status</th>
+                  <th className="pb-2">Notes</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-[#262952]/70">
+                {audit.ai_logs.map((l) => (
+                  <tr key={l.id}>
+                    <td className="py-2.5 pr-3 font-medium text-slate-200">{l.action_type}</td>
+                    <td className="py-2.5 pr-3 font-mono text-indigo-300">{l.model_used || '—'}</td>
+                    <td className="py-2.5 pr-3 text-emerald-300">{l.pii_redacted_count}</td>
+                    <td className="py-2.5 pr-3">
+                      <StatusBadge status={l.status} />
+                    </td>
+                    <td className="py-2.5 text-slate-400 max-w-[200px] truncate">{l.notes}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
 
-        <div className="sf-card p-5 overflow-x-auto">
+        <div className="sf-card p-4 sm:p-5 min-w-0">
           <h3 className="text-sm font-bold text-white mb-4">Security &amp; RBAC Audit Log</h3>
-          <table className="w-full text-xs text-left">
-            <thead className="text-slate-400 border-b border-[#262952]">
-              <tr>
-                <th className="pb-2 pr-3">Event</th>
-                <th className="pb-2 pr-3">User</th>
-                <th className="pb-2 pr-3">IP</th>
-                <th className="pb-2">When</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#262952]/70">
-              {audit.security_logs.map((s) => (
-                <tr key={s.id}>
-                  <td className="py-2.5 pr-3 font-medium text-slate-200">{s.event_type}</td>
-                  <td className="py-2.5 pr-3 text-slate-300">{s.user_name}</td>
-                  <td className="py-2.5 pr-3 font-mono text-slate-400">{s.ip_address}</td>
-                  <td className="py-2.5 text-slate-400">{formatDateTime(s.created_at)}</td>
+
+          {/* Mobile Stacked Cards */}
+          <div className="md:hidden space-y-2.5">
+            {audit.security_logs.length === 0 ? (
+              <p className="text-xs text-slate-400 text-center py-4">No security audit entries yet.</p>
+            ) : (
+              audit.security_logs.map((s) => (
+                <div key={s.id} className="rounded-xl glass-subcard p-3 space-y-1 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-slate-100 truncate">{s.event_type}</span>
+                    <span className="font-mono text-[11px] text-slate-400 shrink-0">{s.ip_address}</span>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+                    <span className="text-slate-300 font-medium">{s.user_name}</span>
+                    <span>{formatDateTime(s.created_at)}</span>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Desktop Table */}
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full min-w-[440px] text-xs text-left">
+              <thead className="text-slate-400 border-b border-[#262952]">
+                <tr>
+                  <th className="pb-2 pr-3">Event</th>
+                  <th className="pb-2 pr-3">User</th>
+                  <th className="pb-2 pr-3">IP</th>
+                  <th className="pb-2">When</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-[#262952]/70">
+                {audit.security_logs.map((s) => (
+                  <tr key={s.id}>
+                    <td className="py-2.5 pr-3 font-medium text-slate-200">{s.event_type}</td>
+                    <td className="py-2.5 pr-3 text-slate-300">{s.user_name}</td>
+                    <td className="py-2.5 pr-3 font-mono text-slate-400">{s.ip_address}</td>
+                    <td className="py-2.5 text-slate-400">{formatDateTime(s.created_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </div>

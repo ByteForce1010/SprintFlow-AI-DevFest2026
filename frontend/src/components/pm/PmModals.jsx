@@ -67,7 +67,7 @@ export function CreateProjectModal({ open, onClose, clients, onCreated, showToas
       subtitle="Define agreed deliverables and explicit exclusions to power the AI Scope Radar."
       maxWidth="max-w-4xl"
     >
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
         <div className="lg:col-span-7 space-y-4">
           {error && (
             <div className="flex items-start gap-2 rounded-xl bg-rose-500/15 border border-rose-500/40 px-3.5 py-2.5 text-sm text-rose-200">
@@ -178,7 +178,7 @@ export function CreateProjectModal({ open, onClose, clients, onCreated, showToas
         </div>
 
         {/* Live Baseline Scope Preview */}
-        <div className="lg:col-span-5 flex flex-col justify-between rounded-2xl glass-subcard p-5">
+        <div className="lg:col-span-5 flex flex-col justify-between rounded-2xl glass-subcard p-4 sm:p-5">
           <div>
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/10">
               <span className="text-xs font-semibold uppercase tracking-wider text-indigo-300">
@@ -230,11 +230,11 @@ export function CreateProjectModal({ open, onClose, clients, onCreated, showToas
             </div>
           </div>
 
-          <div className="mt-6 pt-4 border-t border-white/10 flex justify-end gap-2">
-            <button type="button" onClick={onClose} className="sf-btn-secondary">
+          <div className="mt-6 pt-4 border-t border-white/10 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+            <button type="button" onClick={onClose} className="sf-btn-secondary w-full sm:w-auto">
               Cancel
             </button>
-            <button type="submit" disabled={submitting} className="sf-btn-primary">
+            <button type="submit" disabled={submitting} className="sf-btn-primary w-full sm:w-auto">
               <Plus className="w-4 h-4" />
               {submitting ? 'Creating...' : 'Create Project'}
             </button>
@@ -331,7 +331,7 @@ export function NewTaskModal({ open, onClose, projectId, developers, onCreated, 
           />
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
               Role Tag
@@ -407,11 +407,11 @@ export function NewTaskModal({ open, onClose, projectId, developers, onCreated, 
           Visible on Client Portal deliverables tracker
         </label>
 
-        <div className="flex justify-end gap-2 pt-2">
-          <button type="button" onClick={onClose} className="sf-btn-secondary">
+        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
+          <button type="button" onClick={onClose} className="sf-btn-secondary w-full sm:w-auto">
             Cancel
           </button>
-          <button type="submit" disabled={submitting} className="sf-btn-primary">
+          <button type="submit" disabled={submitting} className="sf-btn-primary w-full sm:w-auto">
             <Plus className="w-4 h-4" />
             {submitting ? 'Adding...' : 'Add Task'}
           </button>
@@ -506,7 +506,7 @@ export function EmailReviewModal({ alert, client, onClose, onUpdated, showToast 
             AI-Drafted Client Email {isEditable ? '(Review & Edit Before Sending)' : '(Read-Only)'}
           </label>
           <textarea
-            rows={11}
+            rows={9}
             readOnly={!isEditable}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
@@ -514,19 +514,19 @@ export function EmailReviewModal({ alert, client, onClose, onUpdated, showToast 
           />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-          <button type="button" onClick={handleCopy} className="sf-btn-secondary">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5 sm:gap-3 pt-2">
+          <button type="button" onClick={handleCopy} className="sf-btn-secondary w-full sm:w-auto">
             {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
             {copied ? 'Copied' : 'Copy Email'}
           </button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
             {isEditable && (
               <>
-                <button type="button" disabled={busy} onClick={handleSaveDraft} className="sf-btn-secondary">
+                <button type="button" disabled={busy} onClick={handleSaveDraft} className="sf-btn-secondary w-full sm:w-auto">
                   Save Draft
                 </button>
-                <button type="button" disabled={busy || draft.trim().length < 20} onClick={handleSendToClient} className="sf-btn-primary">
+                <button type="button" disabled={busy || draft.trim().length < 20} onClick={handleSendToClient} className="sf-btn-primary w-full sm:w-auto">
                   <Send className="w-4 h-4" />
                   {busy ? 'Sending...' : 'Approve & Send Quote to Client Portal'}
                 </button>

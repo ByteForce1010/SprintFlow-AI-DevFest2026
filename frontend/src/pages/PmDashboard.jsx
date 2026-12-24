@@ -13,11 +13,13 @@ import {
   Inbox,
   LayoutDashboard,
   LogOut,
+  Menu,
   Plus,
   Search,
   ShieldCheck,
   Sparkles,
   Trash2,
+  X,
 } from 'lucide-react'
 import {
   Bar,
@@ -111,6 +113,22 @@ export default function PmDashboard() {
   // Kanban filters
   const [searchQuery, setSearchQuery] = useState('')
   const [roleFilter, setRoleFilter] = useState('ALL')
+  const [kanbanColFilter, setKanbanColFilter] = useState('ALL')
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
+
+  useEffect(() => {
+    if (!mobileNavOpen) return undefined
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKey = (e) => {
+      if (e.key === 'Escape') setMobileNavOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [mobileNavOpen])
 
   const showToast = useCallback((message, type = 'success') => {
     setToast({ message, type })
@@ -229,6 +247,7 @@ export default function PmDashboard() {
   const org = overview?.organization || user?.organization
   const activeProject = overview?.project
   const badges = overview?.badges || { inbox: 0, alerts: 0, meetings: 0 }
+  const totalUnread = (badges.inbox || 0) + (badges.meetings || 0) + (badges.alerts || 0)
 
   const navItems = [
     { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
@@ -242,14 +261,104 @@ export default function PmDashboard() {
   ]
 
   return (
-    <div className="relative min-h-screen flex flex-col lg:flex-row">
+    <div className="relative min-h-[100dvh] flex flex-col lg:flex-row">
       <PageBackdrop image="/images/bg-pm.png" />
 
-      {/* Persistent Glass Sidebar */}
-      <aside className="relative z-10 lg:w-72 shrink-0 glass-sidebar border-b lg:border-b-0 lg:border-r p-5 flex flex-col justify-between">
+      {/* Sticky Mobile Top Bar + One-Tap Swipeable Tab Strip (< lg) */}
+      <div className="lg:hidden sticky top-0 z-30 glass-header border-b">
+        <div className="px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Open navigation menu"
+              className="relative rounded-xl p-2 bg-white/[0.06] border border-white/10 text-slate-200 hover:bg-white/10 transition shrink-0"
+            >
+              <Menu className="w-5 h-5" />
+              {totalUnread > 0 && (
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-400 ring-2 ring-[#0D1028]" />
+              )}
+            </button>
+            <SprintFlowLogo size="sm" />
+          </div>
+          <button
+            type="button"
+            onClick={() => setCreateProjectOpen(true)}
+            className="sf-btn-primary py-1.5 px-3 text-xs min-h-[36px] shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>New</span>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1.5 px-3 py-2 border-t border-white/10 overflow-x-auto no-scrollbar">
+          {navItems.map((item) => {
+            const Icon = item.icon
+            const active = tab === item.id
+            return (
+              <button
+                key={item.id}
+                type="button"
+                disabled={item.disabled}
+                onClick={() => setTab(item.id)}
+                className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
+                  active
+                    ? 'bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] text-white shadow-md shadow-indigo-500/25'
+                    : 'bg-white/[0.05] text-slate-300 border border-white/10 hover:text-white disabled:opacity-40'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{item.label}</span>
+                {item.badge > 0 && (
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                      active
+                        ? 'bg-white/20 text-white'
+                        : item.badgeAmber
+                          ? 'bg-amber-500/25 text-amber-200'
+                          : 'bg-indigo-500/25 text-indigo-200'
+                    }`}
+                  >
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* Mobile Drawer Backdrop */}
+      {mobileNavOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/65 backdrop-blur-sm lg:hidden"
+          onClick={() => setMobileNavOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Slide-Over Glass Drawer on Mobile / Persistent Glass Sidebar on Desktop */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] overflow-y-auto glass-sidebar border-r p-5 flex flex-col justify-between transition-transform duration-300 ease-out lg:static lg:z-10 lg:translate-x-0 lg:w-72 shrink-0 ${
+          mobileNavOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
         <div className="space-y-6">
-          <div className="flex items-center justify-between">
-            <SprintFlowLogo />
+          <div className="flex items-center justify-between gap-2">
+            <div className="lg:hidden">
+              <SprintFlowLogo size="sm" />
+            </div>
+            <div className="hidden lg:block">
+              <SprintFlowLogo />
+            </div>
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(false)}
+              aria-label="Close navigation menu"
+              className="lg:hidden rounded-xl p-1.5 text-slate-300 hover:bg-white/10 hover:text-white transition"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
 
           {/* Organization Header + Copyable Invite Code */}
@@ -305,7 +414,10 @@ export default function PmDashboard() {
               </span>
               <button
                 type="button"
-                onClick={() => setCreateProjectOpen(true)}
+                onClick={() => {
+                  setCreateProjectOpen(true)
+                  setMobileNavOpen(false)
+                }}
                 className="text-xs font-semibold text-indigo-400 hover:text-indigo-300 inline-flex items-center gap-1"
               >
                 <Plus className="w-3.5 h-3.5" /> New
@@ -313,7 +425,10 @@ export default function PmDashboard() {
             </div>
             <select
               value={activeProject?.id || ''}
-              onChange={(e) => setSelectedProjectId(Number(e.target.value))}
+              onChange={(e) => {
+                setSelectedProjectId(Number(e.target.value))
+                setMobileNavOpen(false)
+              }}
               disabled={!overview?.projects?.length}
               className="sf-input py-2 text-xs font-medium"
             >
@@ -339,7 +454,10 @@ export default function PmDashboard() {
                   key={item.id}
                   type="button"
                   disabled={item.disabled}
-                  onClick={() => setTab(item.id)}
+                  onClick={() => {
+                    setTab(item.id)
+                    setMobileNavOpen(false)
+                  }}
                   className={`relative w-full flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${active
                     ? 'bg-white/10 text-white border border-indigo-400/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]'
                     : 'text-slate-300/80 hover:bg-white/[0.06] hover:text-white disabled:opacity-40 disabled:cursor-not-allowed'
@@ -385,35 +503,37 @@ export default function PmDashboard() {
       </aside>
 
       {/* Main Content */}
-      <main className="relative z-10 flex-1 p-5 lg:p-8 overflow-y-auto">
+      <main className="relative z-10 flex-1 min-w-0 p-3.5 sm:p-5 lg:p-8 overflow-y-auto">
         {/* Top Greeting Header */}
-        <header className="flex flex-wrap items-center justify-between gap-4 mb-6">
-          <div className="flex items-center gap-3">
+        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 mb-5 sm:mb-6">
+          <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={handleBack}
               title={tab !== 'overview' ? 'Back to previous view' : 'Back to Sign In'}
-              className="sf-btn-secondary py-2 px-3 text-xs"
+              className="sf-btn-secondary py-1.5 sm:py-2 px-2.5 sm:px-3 text-xs shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               Back
             </button>
-            <div>
-              <h1 className="text-2xl font-bold text-white">Hello, {user?.full_name}</h1>
-              <p className="text-sm text-slate-400 mt-0.5">
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-2xl font-bold text-white leading-tight truncate">
+                Hello, {user?.full_name}
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-400 mt-0.5 truncate">
                 {activeProject
                   ? `${activeProject.name} · Target Deadline: ${formatDate(activeProject.target_deadline)}`
                   : 'Welcome to your Project Manager Command Center'}
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
             <GuardrailsBadge />
-            <button type="button" onClick={copyOrgCode} className="sf-btn-secondary py-2 text-xs">
+            <button type="button" onClick={copyOrgCode} className="sf-btn-secondary py-1.5 sm:py-2 px-3 text-xs">
               <Copy className="w-3.5 h-3.5" />
               Invite Code: {org?.org_code}
             </button>
-            <button type="button" onClick={() => setCreateProjectOpen(true)} className="sf-btn-primary py-2 text-xs">
+            <button type="button" onClick={() => setCreateProjectOpen(true)} className="hidden lg:inline-flex sf-btn-primary py-2 text-xs">
               <Plus className="w-3.5 h-3.5" />
               New Project
             </button>
@@ -444,52 +564,52 @@ export default function PmDashboard() {
           <>
             {/* TAB 1: OVERVIEW */}
             {tab === 'overview' && overview?.kpis && (
-              <div className="space-y-6 sf-fade-in">
+              <div className="space-y-5 sm:space-y-6 sf-fade-in">
                 {/* 4 Gradient Glass KPI Tiles */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
-                  <div className="glass-card p-5 bg-gradient-to-br from-indigo-500/20 via-transparent to-transparent border-indigo-400/30">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-indigo-300">Sprint Progress</p>
-                    <p className="text-3xl font-extrabold text-white mt-2 tabular-nums">{overview.kpis.sprint_progress_pct}%</p>
-                    <p className="text-xs text-slate-300/80 mt-1 tabular-nums">
+                <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-5">
+                  <div className="glass-card p-3.5 sm:p-5 bg-gradient-to-br from-indigo-500/20 via-transparent to-transparent border-indigo-400/30">
+                    <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-indigo-300">Sprint Progress</p>
+                    <p className="text-xl sm:text-3xl font-extrabold text-white mt-1.5 sm:mt-2 tabular-nums">{overview.kpis.sprint_progress_pct}%</p>
+                    <p className="text-[11px] sm:text-xs text-slate-300/80 mt-1 tabular-nums">
                       {overview.kpis.done_count} of {overview.kpis.task_count} baseline tasks completed
                     </p>
                   </div>
 
-                  <div className="glass-card p-5 bg-gradient-to-br from-sky-500/20 via-transparent to-transparent border-sky-400/30">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-sky-300">
+                  <div className="glass-card p-3.5 sm:p-5 bg-gradient-to-br from-sky-500/20 via-transparent to-transparent border-sky-400/30">
+                    <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-sky-300">
                       Total Effort Remaining
                     </p>
-                    <p className="text-3xl font-extrabold text-white mt-2 tabular-nums">
+                    <p className="text-xl sm:text-3xl font-extrabold text-white mt-1.5 sm:mt-2 tabular-nums">
                       {formatHours(overview.kpis.remaining_hours)}
                     </p>
-                    <p className="text-xs text-slate-300/80 mt-1 tabular-nums">
+                    <p className="text-[11px] sm:text-xs text-slate-300/80 mt-1 tabular-nums">
                       Out of {formatHours(overview.kpis.total_hours)} active scope
                     </p>
                   </div>
 
                   <div
                     onClick={() => setTab('alerts')}
-                    className="cursor-pointer glass-scope-alert rounded-2xl p-5 hover:-translate-y-0.5 transition-all"
+                    className="cursor-pointer glass-scope-alert rounded-2xl p-3.5 sm:p-5 hover:-translate-y-0.5 transition-all"
                   >
-                    <p className="text-xs font-semibold uppercase tracking-wider text-amber-300">
+                    <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-amber-300">
                       Scope Creep Protected
                     </p>
-                    <p className="text-3xl font-extrabold text-white mt-2 tabular-nums">
+                    <p className="text-xl sm:text-3xl font-extrabold text-white mt-1.5 sm:mt-2 tabular-nums">
                       {formatHours(overview.kpis.scope_creep_hours)}
                     </p>
-                    <p className="text-xs text-amber-200/85 mt-1 tabular-nums">
+                    <p className="text-[11px] sm:text-xs text-amber-200/85 mt-1 tabular-nums">
                       {overview.kpis.scope_alert_count} scope alerts flagged
                     </p>
                   </div>
 
-                  <div className="glass-card p-5 bg-gradient-to-br from-emerald-500/20 via-transparent to-transparent border-emerald-400/30">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-emerald-300">
+                  <div className="glass-card p-3.5 sm:p-5 bg-gradient-to-br from-emerald-500/20 via-transparent to-transparent border-emerald-400/30">
+                    <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-emerald-300">
                       PM Admin Time Saved
                     </p>
-                    <p className="text-3xl font-extrabold text-white mt-2 tabular-nums">
+                    <p className="text-xl sm:text-3xl font-extrabold text-white mt-1.5 sm:mt-2 tabular-nums">
                       {formatHours(overview.kpis.admin_hours_saved)}
                     </p>
-                    <p className="text-xs text-slate-300/80 mt-1 tabular-nums">
+                    <p className="text-[11px] sm:text-xs text-slate-300/80 mt-1 tabular-nums">
                       Schedule health: {overview.kpis.schedule_health_pct}%
                     </p>
                   </div>
@@ -518,17 +638,17 @@ export default function PmDashboard() {
                 )}
 
                 {/* Charts */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                  <div className="sf-card p-5">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+                  <div className="sf-card p-4 sm:p-5 min-w-0">
                     <h3 className="text-sm font-bold text-white mb-4">Sprint Effort by Role (hrs)</h3>
-                    <div className="h-64">
+                    <div className="h-56 sm:h-64 min-w-0">
                       <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={overview.charts?.by_role || []}>
+                        <BarChart data={overview.charts?.by_role || []} margin={{ top: 4, right: 6, left: -16, bottom: 0 }}>
                           <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
-                          <XAxis dataKey="name" stroke="#94A3B8" fontSize={12} />
-                          <YAxis stroke="#94A3B8" fontSize={12} />
+                          <XAxis dataKey="name" stroke="#94A3B8" fontSize={11} />
+                          <YAxis stroke="#94A3B8" fontSize={11} />
                           <Tooltip contentStyle={GLASS_TOOLTIP_STYLE} />
-                          <Legend />
+                          <Legend wrapperStyle={{ fontSize: '11px' }} />
                           <Bar dataKey="todo" name="To Do (hrs)" stackId="a" fill="#64748B" radius={[0, 0, 0, 0]} />
                           <Bar dataKey="in_progress" name="In Progress (hrs)" stackId="a" fill="#38BDF8" />
                           <Bar dataKey="done" name="Done (hrs)" stackId="a" fill="#10B981" radius={[6, 6, 0, 0]} />
@@ -537,16 +657,16 @@ export default function PmDashboard() {
                     </div>
                   </div>
 
-                  <div className="sf-card p-5">
+                  <div className="sf-card p-4 sm:p-5 min-w-0">
                     <h3 className="text-sm font-bold text-white mb-4">Team Workload Distribution (hrs)</h3>
-                    <div className="h-64">
+                    <div className="h-56 sm:h-64 min-w-0">
                       <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={overview.charts?.workload || []}>
+                        <BarChart data={overview.charts?.workload || []} margin={{ top: 4, right: 6, left: -16, bottom: 0 }}>
                           <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
-                          <XAxis dataKey="name" stroke="#94A3B8" fontSize={12} />
-                          <YAxis stroke="#94A3B8" fontSize={12} />
+                          <XAxis dataKey="name" stroke="#94A3B8" fontSize={11} />
+                          <YAxis stroke="#94A3B8" fontSize={11} />
                           <Tooltip contentStyle={GLASS_TOOLTIP_STYLE} />
-                          <Legend />
+                          <Legend wrapperStyle={{ fontSize: '11px' }} />
                           <Bar dataKey="todo" name="To Do (hrs)" stackId="b" fill="#818CF8" />
                           <Bar dataKey="in_progress" name="In Progress (hrs)" stackId="b" fill="#F59E0B" />
                           <Bar dataKey="done" name="Done (hrs)" stackId="b" fill="#10B981" radius={[6, 6, 0, 0]} />
@@ -557,7 +677,7 @@ export default function PmDashboard() {
                 </div>
 
                 {/* Recent Activity Feed */}
-                <div className="sf-card p-5">
+                <div className="sf-card p-4 sm:p-5">
                   <h3 className="text-sm font-bold text-white mb-4">Recent Activity Feed</h3>
                   {overview.activity?.length === 0 ? (
                     <p className="text-sm text-slate-400">No project activity logged yet.</p>
@@ -566,10 +686,10 @@ export default function PmDashboard() {
                       {overview.activity.map((ev, idx) => (
                         <div
                           key={idx}
-                          className="flex items-center justify-between gap-4 rounded-xl glass-subcard px-4 py-2.5 text-sm"
+                          className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-4 rounded-xl glass-subcard px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm"
                         >
                           <span className="text-slate-200">{ev.text}</span>
-                          <span className="text-xs text-slate-500 shrink-0">{formatDateTime(ev.created_at)}</span>
+                          <span className="text-[11px] sm:text-xs text-slate-400 sm:text-slate-500 shrink-0">{formatDateTime(ev.created_at)}</span>
                         </div>
                       ))}
                     </div>
@@ -580,22 +700,22 @@ export default function PmDashboard() {
 
             {/* TAB 2: PROJECTS & BASELINE SCOPE */}
             {tab === 'projects' && (
-              <div className="space-y-5">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-bold text-white">Organization Projects ({projectsList.length})</h2>
+              <div className="space-y-4 sm:space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="text-base sm:text-lg font-bold text-white">Organization Projects ({projectsList.length})</h2>
                   <button type="button" onClick={() => setCreateProjectOpen(true)} className="sf-btn-primary text-xs py-2">
                     <Plus className="w-4 h-4" />
                     New Project
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 gap-5">
+                <div className="grid grid-cols-1 gap-4 sm:gap-5">
                   {projectsList.map((p) => (
-                    <div key={p.id} className="sf-card p-6 space-y-4">
-                      <div className="flex flex-wrap items-start justify-between gap-4">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2.5">
-                            <h3 className="text-lg font-bold text-white">{p.name}</h3>
+                    <div key={p.id} className="sf-card p-4 sm:p-6 space-y-4">
+                      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-start justify-between gap-4">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="text-base sm:text-lg font-bold text-white">{p.name}</h3>
                             <StatusBadge status={p.contract_status} />
                             {p.pending_alerts > 0 && (
                               <span className="rounded-full bg-amber-500/20 border border-amber-500/40 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
@@ -604,7 +724,7 @@ export default function PmDashboard() {
                             )}
                           </div>
                           <p className="text-sm text-slate-400 mt-1">{p.description}</p>
-                          <p className="text-xs text-slate-400 mt-2">
+                          <p className="text-xs text-slate-400 mt-2 leading-relaxed">
                             Client:{' '}
                             <strong className="text-slate-200">
                               {p.client_name ? `${p.client_name} (${p.client_company || 'Client'})` : 'Unassigned'}
@@ -614,12 +734,12 @@ export default function PmDashboard() {
                             {formatHours(p.progress.remaining_hours)} left)
                           </p>
                         </div>
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
                           <select
                             aria-label={`Assign client for ${p.name}`}
                             value={p.client_id || ''}
                             onChange={(e) => handleProjectClientChange(p.id, e.target.value)}
-                            className="sf-input w-auto py-2 text-xs font-medium"
+                            className="sf-input w-full sm:w-auto max-w-full min-w-0 py-2 text-xs font-medium"
                           >
                             <option value="">Unassigned client</option>
                             {clients.map((c) => (
@@ -634,7 +754,7 @@ export default function PmDashboard() {
                               setSelectedProjectId(p.id)
                               setTab('kanban')
                             }}
-                            className="sf-btn-secondary text-xs py-2"
+                            className="sf-btn-secondary text-xs py-2 w-full sm:w-auto"
                           >
                             Open Kanban Board
                           </button>
@@ -687,9 +807,9 @@ export default function PmDashboard() {
 
             {/* TAB 3: TEAM SPRINT KANBAN */}
             {tab === 'kanban' && (
-              <div className="space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-3 flex-1">
+              <div className="space-y-4 sm:space-y-5">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5 sm:gap-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 flex-1 w-full sm:w-auto">
                     <div className="relative w-full sm:w-72">
                       <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-3" />
                       <input
@@ -703,7 +823,7 @@ export default function PmDashboard() {
                     <select
                       value={roleFilter}
                       onChange={(e) => setRoleFilter(e.target.value)}
-                      className="sf-input w-auto py-2"
+                      className="sf-input w-full sm:w-auto py-2"
                     >
                       <option value="ALL">All Roles</option>
                       {['Frontend', 'Backend', 'Database', 'QA', 'DevOps', 'Mobile', 'Full-Stack'].map((r) => (
@@ -713,17 +833,42 @@ export default function PmDashboard() {
                       ))}
                     </select>
                   </div>
-                  <button type="button" onClick={() => setNewTaskOpen(true)} className="sf-btn-primary text-xs py-2.5">
+                  <button type="button" onClick={() => setNewTaskOpen(true)} className="sf-btn-primary text-xs py-2.5 w-full sm:w-auto">
                     <Plus className="w-4 h-4" />
                     New Task
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                {/* Mobile Kanban Column Switcher (< lg) */}
+                <div className="lg:hidden flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                  {[
+                    { key: 'ALL', label: `All (${filteredTasks.length})` },
+                    ...COLUMNS.map((c) => ({
+                      key: c.key,
+                      label: `${c.label} (${filteredTasks.filter((t) => t.status === c.key).length})`,
+                    })),
+                  ].map((pill) => (
+                    <button
+                      key={pill.key}
+                      type="button"
+                      onClick={() => setKanbanColFilter(pill.key)}
+                      className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                        kanbanColFilter === pill.key
+                          ? 'bg-indigo-500/30 border border-indigo-400/60 text-white'
+                          : 'glass-subcard text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      {pill.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5">
                   {COLUMNS.map((col) => {
                     const colTasks = filteredTasks.filter((t) => t.status === col.key)
+                    const hideOnMobile = kanbanColFilter !== 'ALL' && kanbanColFilter !== col.key
                     return (
-                      <div key={col.key} className="glass-card p-4 flex flex-col gap-3">
+                      <div key={col.key} className={`glass-card p-3.5 sm:p-4 flex flex-col gap-3 ${hideOnMobile ? 'hidden lg:flex' : ''}`}>
                         <div className="flex items-center justify-between pb-2 border-b border-white/10">
                           <div className="flex items-center gap-2">
                             <span className={`w-2.5 h-2.5 rounded-full ${col.dot}`} />
@@ -785,7 +930,7 @@ export default function PmDashboard() {
                                   </div>
                                 )}
 
-                                <div className="grid grid-cols-2 gap-2 pt-1">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                                   <select
                                     value={t.assigned_dev_id || ''}
                                     disabled={busyTaskId === t.id}

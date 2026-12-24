@@ -28,13 +28,18 @@ export function formatDateTime(value) {
 }
 
 export function SprintFlowLogo({ size = 'md' }) {
-  const isLg = size === 'lg'
-  const iconSize = isLg ? 'w-12 h-12' : 'w-9 h-9'
-  const textSize = isLg ? 'text-[1.8rem] leading-none' : 'text-xl leading-none'
-  const gapSize = isLg ? 'gap-3' : 'gap-2.5'
+  const iconSize =
+    size === 'lg' ? 'w-11 h-11 sm:w-12 sm:h-12' : size === 'sm' ? 'w-7 h-7 sm:w-8 sm:h-8' : 'w-9 h-9'
+  const textSize =
+    size === 'lg'
+      ? 'text-[1.55rem] sm:text-[1.8rem] leading-none'
+      : size === 'sm'
+      ? 'text-base sm:text-lg leading-none'
+      : 'text-xl leading-none'
+  const gapSize = size === 'lg' ? 'gap-2.5 sm:gap-3' : size === 'sm' ? 'gap-2' : 'gap-2.5'
 
   return (
-    <div className={`inline-flex items-center ${gapSize} select-none`}>
+    <div className={`inline-flex items-center ${gapSize} select-none shrink-0`}>
       <img
         src="/images/sprintflow-logo.svg"
         alt="SprintFlow AI"
@@ -42,7 +47,7 @@ export function SprintFlowLogo({ size = 'md' }) {
       />
       <div className="leading-none">
         <span
-          className={`${textSize} font-['Plus_Jakarta_Sans',Inter,sans-serif] font-extrabold tracking-[-0.03em]`}
+          className={`${textSize} font-['Plus_Jakarta_Sans',Inter,sans-serif] font-extrabold tracking-[-0.03em] whitespace-nowrap`}
         >
           <span className="text-white">SprintFlow</span>{' '}
           <span className="bg-gradient-to-r from-[#8B5CF6] via-[#60A5FA] to-[#38BDF8] bg-clip-text text-transparent">
@@ -124,12 +129,17 @@ export function StatusBadge({ status }) {
 
 export function Modal({ open, onClose, title, subtitle, maxWidth = 'max-w-2xl', children }) {
   useEffect(() => {
-    if (!open) return
+    if (!open) return undefined
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     const onKey = (e) => {
       if (e.key === 'Escape') onClose?.()
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      window.removeEventListener('keydown', onKey)
+    }
   }, [open, onClose])
 
   if (!open) return null
@@ -138,24 +148,31 @@ export function Modal({ open, onClose, title, subtitle, maxWidth = 'max-w-2xl', 
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose?.()
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm sf-fade-in"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-sm sf-fade-in"
     >
-      <div className={`w-full ${maxWidth} glass-modal rounded-2xl overflow-hidden max-h-[90vh] flex flex-col`}>
-        <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-white/10 bg-white/[0.03]">
-          <div>
-            <h3 className="text-lg font-semibold text-white">{title}</h3>
-            {subtitle && <p className="text-xs text-slate-300/80 mt-0.5">{subtitle}</p>}
+      <div
+        className={`w-full ${maxWidth} glass-modal rounded-t-3xl sm:rounded-2xl overflow-hidden max-h-[92dvh] flex flex-col`}
+      >
+        <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-white/[0.03]">
+          <span className="w-10 h-1 rounded-full bg-white/25" />
+        </div>
+        <div className="flex items-start justify-between gap-3 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-white/10 bg-white/[0.03]">
+          <div className="min-w-0">
+            <h3 className="text-base sm:text-lg font-semibold text-white leading-snug break-words">{title}</h3>
+            {subtitle && <p className="text-xs text-slate-300/80 mt-0.5 break-words">{subtitle}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition"
+            className="rounded-xl p-2 text-slate-400 hover:bg-white/10 hover:text-white transition shrink-0"
             aria-label="Close modal"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
-        <div className="p-6 overflow-y-auto">{children}</div>
+        <div className="p-4 sm:p-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain">
+          {children}
+        </div>
       </div>
     </div>
   )
@@ -172,13 +189,13 @@ export function Toast({ toast, onDismiss }) {
   const isError = toast.type === 'error'
   const isWarning = toast.type === 'warning'
   const toneClass = isError
-    ? 'bg-rose-950/85 border-rose-400/45 text-rose-100'
+    ? 'bg-rose-950/90 border-rose-400/45 text-rose-100'
     : isWarning
-    ? 'bg-amber-950/85 border-amber-400/45 text-amber-100'
-    : 'bg-emerald-950/85 border-emerald-400/45 text-emerald-100'
+    ? 'bg-amber-950/90 border-amber-400/45 text-amber-100'
+    : 'bg-emerald-950/90 border-emerald-400/45 text-emerald-100'
 
   return (
-    <div className="fixed bottom-5 right-5 z-[60] max-w-md sf-fade-in">
+    <div className="fixed bottom-4 inset-x-4 sm:inset-x-auto sm:bottom-5 sm:right-5 z-[60] sm:max-w-md pb-[env(safe-area-inset-bottom)] sf-fade-in">
       <div className={`flex items-start gap-3 rounded-xl border px-4 py-3 shadow-2xl backdrop-blur-xl ${toneClass}`}>
         {isError ? (
           <AlertTriangle className="w-5 h-5 text-rose-300 shrink-0 mt-0.5" />
@@ -187,8 +204,8 @@ export function Toast({ toast, onDismiss }) {
         ) : (
           <CheckCircle2 className="w-5 h-5 text-emerald-300 shrink-0 mt-0.5" />
         )}
-        <p className="text-sm font-medium flex-1">{toast.message}</p>
-        <button type="button" onClick={onDismiss} className="text-slate-300 hover:text-white">
+        <p className="text-sm font-medium flex-1 break-words">{toast.message}</p>
+        <button type="button" onClick={onDismiss} className="text-slate-300 hover:text-white p-0.5 shrink-0">
           <X className="w-4 h-4" />
         </button>
       </div>
@@ -234,16 +251,19 @@ export function AuthorizedAudioPlayer({ path }) {
 
 export function PageBackdrop({ image }) {
   return (
-    <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#070816]" aria-hidden="true">
+    <div
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#070816] transform-gpu"
+      aria-hidden="true"
+    >
       <div
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat scale-105 opacity-90"
+        className="absolute inset-0 bg-cover bg-center bg-no-repeat scale-105 opacity-90 will-change-transform"
         style={{ backgroundImage: `url(${image})` }}
       />
       <div
         className="absolute inset-0"
         style={{
           background:
-            'radial-gradient(circle at 50% 25%, rgba(7, 9, 24, 0.42) 0%, rgba(7, 9, 24, 0.68) 100%)',
+            'radial-gradient(circle at 50% 25%, rgba(7, 9, 24, 0.42) 0%, rgba(7, 9, 24, 0.72) 100%)',
         }}
       />
     </div>
@@ -287,15 +307,15 @@ export function DashboardSkeleton({ cards = 4 }) {
 
 export function EmptyStateCard({ icon: Icon, title, description, action }) {
   return (
-    <div className="sf-card p-10 text-center max-w-xl mx-auto my-8">
+    <div className="sf-card p-6 sm:p-10 text-center max-w-xl mx-auto my-5 sm:my-8">
       {Icon && (
-        <div className="w-14 h-14 mx-auto rounded-2xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center mb-4">
-          <Icon className="w-7 h-7 text-indigo-400" />
+        <div className="w-12 h-12 sm:w-14 sm:h-14 mx-auto rounded-2xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center mb-4">
+          <Icon className="w-6 h-6 sm:w-7 sm:h-7 text-indigo-400" />
         </div>
       )}
-      <h3 className="text-lg font-semibold text-white">{title}</h3>
+      <h3 className="text-base sm:text-lg font-semibold text-white">{title}</h3>
       <p className="text-sm text-slate-400 mt-2 leading-relaxed">{description}</p>
-      {action && <div className="mt-6 flex justify-center">{action}</div>}
+      {action && <div className="mt-6 flex flex-wrap justify-center gap-3">{action}</div>}
     </div>
   )
 }

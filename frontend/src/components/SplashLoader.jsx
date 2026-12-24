@@ -69,7 +69,7 @@ export default function SplashLoader({ waitForReady = false, indeterminate = fal
 
   return (
     <div
-      className={`fixed inset-0 z-[100] bg-[#000000] flex flex-col items-center justify-center px-6 transition-all duration-500 ${
+      className={`fixed inset-0 z-[100] bg-[#000000] flex flex-col items-center justify-center px-5 sm:px-6 overflow-hidden transition-all duration-500 ${
         exiting ? 'opacity-0 scale-[1.02] pointer-events-none' : 'opacity-100 scale-100'
       }`}
       role="status"
@@ -78,19 +78,19 @@ export default function SplashLoader({ waitForReady = false, indeterminate = fal
     >
       {/* Whisper-subtle ambient purple-indigo-blue aura */}
       <div
-        className="pointer-events-none absolute w-[28rem] h-[16rem] rounded-full bg-gradient-to-r from-[#A855F7]/15 via-[#6366F1]/12 to-[#3B82F6]/15 blur-3xl sf-logo-aura"
+        className="pointer-events-none absolute w-[min(28rem,92vw)] h-[14rem] sm:h-[16rem] rounded-full bg-gradient-to-r from-[#A855F7]/15 via-[#6366F1]/12 to-[#3B82F6]/15 blur-3xl sf-logo-aura"
         aria-hidden="true"
       />
 
-      <div className="relative z-10 flex flex-col items-center sf-splash-reveal">
+      <div className="relative z-10 w-full max-w-md flex flex-col items-center sf-splash-reveal">
         {/* Centerpiece SprintFlow AI Logo */}
-        <div className="flex items-center gap-3 sm:gap-4 select-none">
+        <div className="flex items-center gap-2.5 sm:gap-4 select-none">
           <img
             src="/images/sprintflow-logo.svg"
             alt="SprintFlow AI emblem"
-            className="w-12 h-12 sm:w-14 sm:h-14 object-contain drop-shadow-[0_0_20px_rgba(139,92,246,0.55)]"
+            className="w-10 h-10 sm:w-14 sm:h-14 object-contain drop-shadow-[0_0_20px_rgba(139,92,246,0.55)]"
           />
-          <h1 className="font-['Plus_Jakarta_Sans',Inter,sans-serif] text-4xl sm:text-6xl font-extrabold tracking-[-0.03em] leading-none">
+          <h1 className="font-['Plus_Jakarta_Sans',Inter,sans-serif] text-3xl sm:text-6xl font-extrabold tracking-[-0.03em] leading-none">
             <span className="text-white">SprintFlow</span>{' '}
             <span className="bg-gradient-to-r from-[#A855F7] via-[#7C6BFF] to-[#3B82F6] bg-clip-text text-transparent">
               AI
@@ -99,7 +99,7 @@ export default function SplashLoader({ waitForReady = false, indeterminate = fal
         </div>
 
         {/* Animated filling loading bar directly below the SprintFlow AI logo */}
-        <div className="mt-8 w-64 sm:w-80">
+        <div className="mt-7 sm:mt-8 w-[min(17rem,82vw)] sm:w-80">
           <div className="h-1.5 w-full rounded-full bg-white/[0.10] border border-white/[0.06] overflow-hidden relative">
             {indeterminate ? (
               <div className="absolute inset-y-0 left-0 w-2/5 rounded-full bg-gradient-to-r from-[#A855F7] via-[#6366F1] to-[#38BDF8] shadow-[0_0_18px_rgba(139,92,246,0.85)] sf-bar-indeterminate" />

@@ -14,8 +14,10 @@ import {
   LayoutDashboard,
   Lock,
   LogOut,
+  Menu,
   Play,
   Send,
+  X,
 } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { apiRequest } from '../api/client'
@@ -86,6 +88,22 @@ export default function DeveloperDashboard() {
   const [onlyMine, setOnlyMine] = useState(true)
   const [roleFilter, setRoleFilter] = useState('ALL')
   const [priorityFilter, setPriorityFilter] = useState('ALL')
+  const [kanbanColFilter, setKanbanColFilter] = useState('ALL')
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
+
+  useEffect(() => {
+    if (!mobileNavOpen) return undefined
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKey = (e) => {
+      if (e.key === 'Escape') setMobileNavOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [mobileNavOpen])
 
   // Task detail modal
   const [detailTask, setDetailTask] = useState(null)
@@ -217,13 +235,98 @@ export default function DeveloperDashboard() {
   ]
 
   return (
-    <div className="relative min-h-screen flex flex-col lg:flex-row">
+    <div className="relative min-h-[100dvh] flex flex-col lg:flex-row">
       <PageBackdrop image="/images/bg-dev.png" />
 
-      {/* Glass Sidebar */}
-      <aside className="relative z-10 lg:w-72 shrink-0 glass-sidebar border-b lg:border-b-0 lg:border-r p-5 flex flex-col justify-between">
+      {/* Sticky Mobile Top Bar + One-Tap Swipeable Tab Strip (< lg) */}
+      <div className="lg:hidden sticky top-0 z-30 glass-header border-b">
+        <div className="px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Open navigation menu"
+              className="rounded-xl p-2 bg-white/[0.06] border border-white/10 text-slate-200 hover:bg-white/10 transition shrink-0"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <SprintFlowLogo size="sm" />
+          </div>
+          <button
+            type="button"
+            onClick={() => logout()}
+            aria-label="Sign Out"
+            className="rounded-xl p-2 bg-white/[0.06] border border-white/10 text-slate-300 hover:bg-white/10 hover:text-white transition shrink-0"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1.5 px-3 py-2 border-t border-white/10 overflow-x-auto no-scrollbar">
+          {navItems.map((item) => {
+            const Icon = item.icon
+            const active = tab === item.id
+            return (
+              <button
+                key={item.id}
+                type="button"
+                disabled={item.disabled}
+                onClick={() => setTab(item.id)}
+                className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
+                  active
+                    ? 'bg-gradient-to-r from-sky-500 to-indigo-500 text-white shadow-md shadow-sky-500/25'
+                    : 'bg-white/[0.05] text-slate-300 border border-white/10 hover:text-white disabled:opacity-40'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{item.label}</span>
+                {item.badge > 0 && (
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                      active ? 'bg-white/20 text-white' : 'bg-sky-500/25 text-sky-200'
+                    }`}
+                  >
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* Mobile Drawer Backdrop */}
+      {mobileNavOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/65 backdrop-blur-sm lg:hidden"
+          onClick={() => setMobileNavOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Slide-Over Glass Drawer on Mobile / Persistent Glass Sidebar on Desktop */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] overflow-y-auto glass-sidebar border-r p-5 flex flex-col justify-between transition-transform duration-300 ease-out lg:static lg:z-10 lg:translate-x-0 lg:w-72 shrink-0 ${
+          mobileNavOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
         <div className="space-y-6">
-          <SprintFlowLogo />
+          <div className="flex items-center justify-between gap-2">
+            <div className="lg:hidden">
+              <SprintFlowLogo size="sm" />
+            </div>
+            <div className="hidden lg:block">
+              <SprintFlowLogo />
+            </div>
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(false)}
+              aria-label="Close navigation menu"
+              className="lg:hidden rounded-xl p-1.5 text-slate-300 hover:bg-white/10 hover:text-white transition"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
 
           <div className="rounded-2xl glass-card p-4 space-y-3">
             <div className="flex items-start gap-3">
@@ -275,7 +378,10 @@ export default function DeveloperDashboard() {
             </label>
             <select
               value={activeProject?.id || ''}
-              onChange={(e) => setSelectedProjectId(Number(e.target.value))}
+              onChange={(e) => {
+                setSelectedProjectId(Number(e.target.value))
+                setMobileNavOpen(false)
+              }}
               disabled={!overview?.projects?.length}
               className="sf-input py-2 text-xs font-medium"
             >
@@ -300,7 +406,10 @@ export default function DeveloperDashboard() {
                   key={item.id}
                   type="button"
                   disabled={item.disabled}
-                  onClick={() => setTab(item.id)}
+                  onClick={() => {
+                    setTab(item.id)
+                    setMobileNavOpen(false)
+                  }}
                   className={`relative w-full flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
                     active
                       ? 'bg-white/10 text-white border border-sky-400/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]'
@@ -342,21 +451,23 @@ export default function DeveloperDashboard() {
       </aside>
 
       {/* Main Content */}
-      <main className="relative z-10 flex-1 p-5 lg:p-8 overflow-y-auto">
-        <header className="flex flex-wrap items-center justify-between gap-4 mb-6">
-          <div className="flex items-center gap-3">
+      <main className="relative z-10 flex-1 min-w-0 p-3.5 sm:p-5 lg:p-8 overflow-y-auto">
+        <header className="flex flex-wrap items-center justify-between gap-3 sm:gap-4 mb-5 sm:mb-6">
+          <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={handleBack}
               title={tab !== 'overview' ? 'Back to previous view' : 'Back to Sign In'}
-              className="sf-btn-secondary py-2 px-3 text-xs"
+              className="sf-btn-secondary py-1.5 sm:py-2 px-2.5 sm:px-3 text-xs shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               Back
             </button>
-            <div>
-              <h1 className="text-2xl font-bold text-white">Welcome back, {user?.full_name}</h1>
-              <p className="text-sm text-slate-400 mt-0.5">
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-2xl font-bold text-white leading-tight truncate">
+                Welcome back, {user?.full_name}
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-400 mt-0.5 truncate">
                 {activeProject
                   ? `${activeProject.name} · Target Deadline: ${formatDate(activeProject.target_deadline)}`
                   : 'Developer Execution Workspace'}
@@ -377,54 +488,54 @@ export default function DeveloperDashboard() {
           <>
             {/* TAB 1: MY OVERVIEW */}
             {tab === 'overview' && overview?.kpis && (
-              <div className="space-y-6 sf-fade-in">
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
-                  <div className="glass-card p-5 bg-gradient-to-br from-sky-500/20 via-transparent to-transparent border-sky-400/30">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-sky-300">My Assigned Tasks</p>
-                    <p className="text-3xl font-extrabold text-white mt-2 tabular-nums">{overview.kpis.assigned_count}</p>
-                    <p className="text-xs text-slate-300/80 mt-1 tabular-nums">
+              <div className="space-y-5 sm:space-y-6 sf-fade-in">
+                <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-5">
+                  <div className="glass-card p-3.5 sm:p-5 bg-gradient-to-br from-sky-500/20 via-transparent to-transparent border-sky-400/30">
+                    <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-sky-300">My Assigned Tasks</p>
+                    <p className="text-xl sm:text-3xl font-extrabold text-white mt-1.5 sm:mt-2 tabular-nums">{overview.kpis.assigned_count}</p>
+                    <p className="text-[11px] sm:text-xs text-slate-300/80 mt-1 tabular-nums">
                       {overview.kpis.unassigned_count} unassigned task(s) available to claim
                     </p>
                   </div>
 
-                  <div className="glass-card p-5 bg-gradient-to-br from-indigo-500/20 via-transparent to-transparent border-indigo-400/30">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-indigo-300">
+                  <div className="glass-card p-3.5 sm:p-5 bg-gradient-to-br from-indigo-500/20 via-transparent to-transparent border-indigo-400/30">
+                    <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-indigo-300">
                       My In-Progress (hrs)
                     </p>
-                    <p className="text-3xl font-extrabold text-white mt-2 tabular-nums">
+                    <p className="text-xl sm:text-3xl font-extrabold text-white mt-1.5 sm:mt-2 tabular-nums">
                       {formatHours(overview.kpis.in_progress_hours)}
                     </p>
-                    <p className="text-xs text-slate-300/80 mt-1">Remaining active coding effort</p>
+                    <p className="text-[11px] sm:text-xs text-slate-300/80 mt-1">Remaining active coding effort</p>
                   </div>
 
-                  <div className="glass-card p-5 bg-gradient-to-br from-emerald-500/20 via-transparent to-transparent border-emerald-400/30">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-emerald-300">
+                  <div className="glass-card p-3.5 sm:p-5 bg-gradient-to-br from-emerald-500/20 via-transparent to-transparent border-emerald-400/30">
+                    <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-emerald-300">
                       Completed This Sprint
                     </p>
-                    <p className="text-3xl font-extrabold text-white mt-2 tabular-nums">
+                    <p className="text-xl sm:text-3xl font-extrabold text-white mt-1.5 sm:mt-2 tabular-nums">
                       {formatHours(overview.kpis.completed_hours)}
                     </p>
-                    <p className="text-xs text-slate-300/80 mt-1">Shipped baseline effort</p>
+                    <p className="text-[11px] sm:text-xs text-slate-300/80 mt-1">Shipped baseline effort</p>
                   </div>
 
-                  <div className="glass-card p-5 bg-gradient-to-br from-rose-500/20 via-transparent to-transparent border-rose-400/30">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-rose-300">
+                  <div className="glass-card p-3.5 sm:p-5 bg-gradient-to-br from-rose-500/20 via-transparent to-transparent border-rose-400/30">
+                    <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-rose-300">
                       High-Priority / Urgent
                     </p>
-                    <p className="text-3xl font-extrabold text-white mt-2 tabular-nums">{overview.kpis.urgent_count}</p>
-                    <p className="text-xs text-slate-300/80 mt-1">Open High priority items</p>
+                    <p className="text-xl sm:text-3xl font-extrabold text-white mt-1.5 sm:mt-2 tabular-nums">{overview.kpis.urgent_count}</p>
+                    <p className="text-[11px] sm:text-xs text-slate-300/80 mt-1">Open High priority items</p>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                  <div className="lg:col-span-6 sf-card p-5">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
+                  <div className="lg:col-span-6 sf-card p-4 sm:p-5 min-w-0">
                     <h3 className="text-sm font-bold text-white mb-4">My Sprint Effort Breakdown (hrs)</h3>
-                    <div className="h-64">
+                    <div className="h-56 sm:h-64 min-w-0">
                       <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={overview.chart || []}>
+                        <BarChart data={overview.chart || []} margin={{ top: 4, right: 6, left: -16, bottom: 0 }}>
                           <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
-                          <XAxis dataKey="name" stroke="#94A3B8" fontSize={12} />
-                          <YAxis stroke="#94A3B8" fontSize={12} />
+                          <XAxis dataKey="name" stroke="#94A3B8" fontSize={11} />
+                          <YAxis stroke="#94A3B8" fontSize={11} />
                           <Tooltip contentStyle={GLASS_TOOLTIP_STYLE} />
                           <Bar dataKey="hours" name="Effort (hrs)" fill="#38BDF8" radius={[8, 8, 0, 0]} />
                         </BarChart>
@@ -432,7 +543,7 @@ export default function DeveloperDashboard() {
                     </div>
                   </div>
 
-                  <div className="lg:col-span-6 sf-card p-5 space-y-3">
+                  <div className="lg:col-span-6 sf-card p-4 sm:p-5 space-y-3">
                     <div className="flex items-center justify-between">
                       <h3 className="text-sm font-bold text-white">Priority Queue (Next 3 Tasks)</h3>
                       <button type="button" onClick={() => setTab('board')} className="text-xs text-sky-400 hover:underline">
@@ -485,13 +596,13 @@ export default function DeveloperDashboard() {
 
             {/* TAB 2: SPRINT BOARD */}
             {tab === 'board' && (
-              <div className="space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="inline-flex p-1 rounded-xl glass-subcard">
+              <div className="space-y-4 sm:space-y-5">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5 sm:gap-3">
+                  <div className="flex w-full sm:w-auto sm:inline-flex p-1 rounded-xl glass-subcard">
                     <button
                       type="button"
                       onClick={() => setOnlyMine(true)}
-                      className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+                      className={`flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
                         onlyMine ? 'bg-sky-500/25 text-sky-200 border border-sky-400/40' : 'text-slate-400 hover:text-white'
                       }`}
                     >
@@ -500,7 +611,7 @@ export default function DeveloperDashboard() {
                     <button
                       type="button"
                       onClick={() => setOnlyMine(false)}
-                      className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+                      className={`flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
                         !onlyMine ? 'bg-sky-500/25 text-sky-200 border border-sky-400/40' : 'text-slate-400 hover:text-white'
                       }`}
                     >
@@ -508,14 +619,14 @@ export default function DeveloperDashboard() {
                     </button>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className="sf-input w-auto py-2 text-xs">
+                  <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
+                    <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className="sf-input w-full sm:w-auto py-2 text-xs">
                       <option value="ALL">All Roles</option>
                       {['Frontend', 'Backend', 'Database', 'QA', 'DevOps', 'Mobile', 'Full-Stack'].map((r) => (
                         <option key={r} value={r}>{r}</option>
                       ))}
                     </select>
-                    <select value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)} className="sf-input w-auto py-2 text-xs">
+                    <select value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)} className="sf-input w-full sm:w-auto py-2 text-xs">
                       <option value="ALL">All Priorities</option>
                       <option value="High">High</option>
                       <option value="Medium">Medium</option>
@@ -524,11 +635,36 @@ export default function DeveloperDashboard() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                {/* Mobile Kanban Column Switcher (< lg) */}
+                <div className="lg:hidden flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                  {[
+                    { key: 'ALL', label: `All (${visibleTasks.length})` },
+                    ...COLUMNS.map((c) => ({
+                      key: c.key,
+                      label: `${c.label} (${visibleTasks.filter((t) => t.status === c.key).length})`,
+                    })),
+                  ].map((pill) => (
+                    <button
+                      key={pill.key}
+                      type="button"
+                      onClick={() => setKanbanColFilter(pill.key)}
+                      className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                        kanbanColFilter === pill.key
+                          ? 'bg-sky-500/30 border border-sky-400/60 text-white'
+                          : 'glass-subcard text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      {pill.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5">
                   {COLUMNS.map((col) => {
                     const colTasks = visibleTasks.filter((t) => t.status === col.key)
+                    const hideOnMobile = kanbanColFilter !== 'ALL' && kanbanColFilter !== col.key
                     return (
-                      <div key={col.key} className="glass-card p-4 space-y-3">
+                      <div key={col.key} className={`glass-card p-3.5 sm:p-4 space-y-3 ${hideOnMobile ? 'hidden lg:block' : ''}`}>
                         <div className="flex items-center justify-between pb-2 border-b border-white/10">
                           <div className="flex items-center gap-2">
                             <span className={`w-2.5 h-2.5 rounded-full ${col.dot}`} />
@@ -656,8 +792,8 @@ export default function DeveloperDashboard() {
 
             {/* TAB 3: SCOPE & SPECS (READ-ONLY) */}
             {tab === 'scope' && scopeData && (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <div className="lg:col-span-7 sf-card p-6 space-y-5">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
+                <div className="lg:col-span-7 sf-card p-4 sm:p-6 space-y-4 sm:space-y-5">
                   <div>
                     <h2 className="text-lg font-bold text-white">Agreed Contract Baseline Scope</h2>
                     <p className="text-xs text-slate-400 mt-1">
@@ -677,7 +813,7 @@ export default function DeveloperDashboard() {
                   </div>
                 </div>
 
-                <div className="lg:col-span-5 sf-card p-6">
+                <div className="lg:col-span-5 sf-card p-4 sm:p-6">
                   <h3 className="text-base font-bold text-white mb-4">Baseline Checklist Items</h3>
                   <ul className="space-y-2.5">
                     {scopeData.scope_items.map((item) => (
@@ -700,8 +836,8 @@ export default function DeveloperDashboard() {
 
             {/* TAB 4: STANDUP DIGEST & UPDATE */}
             {tab === 'standup' && (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <div className="lg:col-span-5 sf-card p-6">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
+                <div className="lg:col-span-5 sf-card p-4 sm:p-6">
                   <h2 className="text-lg font-bold text-white mb-1">Submit Daily Standup Update</h2>
                   <p className="text-xs text-slate-400 mb-4">
                     Logs directly into the project activity feed and next AI standup digest.
@@ -740,7 +876,7 @@ export default function DeveloperDashboard() {
                   </form>
                 </div>
 
-                <div className="lg:col-span-7 sf-card p-6 space-y-4">
+                <div className="lg:col-span-7 sf-card p-4 sm:p-6 space-y-4">
                   <div className="flex items-center justify-between">
                     <h2 className="text-lg font-bold text-white">Team Daily Standup Digest</h2>
                     {digest && <StatusBadge status="ON_TRACK" />}
@@ -851,8 +987,8 @@ export default function DeveloperDashboard() {
                   />
                 </div>
 
-                <div className="flex justify-end gap-2 pt-2">
-                  <button type="button" onClick={() => setDetailTask(null)} className="sf-btn-secondary">
+                <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
+                  <button type="button" onClick={() => setDetailTask(null)} className="sf-btn-secondary w-full sm:w-auto">
                     Close
                   </button>
                   <button
@@ -865,7 +1001,7 @@ export default function DeveloperDashboard() {
                         'Task progress & notes saved.'
                       )
                     }
-                    className="sf-btn-primary"
+                    className="sf-btn-primary w-full sm:w-auto"
                   >
                     {savingTask ? 'Saving...' : 'Save Progress & Notes'}
                   </button>

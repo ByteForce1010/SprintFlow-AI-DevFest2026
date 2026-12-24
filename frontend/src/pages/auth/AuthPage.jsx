@@ -19,7 +19,7 @@ import LoginRocketArt from '../../components/LoginRocketArt'
 import GoogleAuthButton from '../../components/GoogleAuthButton'
 
 const glassInputClass =
-  'w-full rounded-xl bg-white/[0.06] border border-white/15 px-3.5 py-2.5 text-sm text-white placeholder-slate-400/80 outline-none backdrop-blur-md transition focus:bg-white/[0.10] focus:border-indigo-400/70 focus:ring-2 focus:ring-indigo-400/25'
+  'w-full min-h-[44px] rounded-xl bg-white/[0.06] border border-white/15 px-3.5 py-2.5 text-sm text-white placeholder-slate-400/80 outline-none backdrop-blur-md transition focus:bg-white/[0.10] focus:border-indigo-400/70 focus:ring-2 focus:ring-indigo-400/25'
 
 export default function AuthPage() {
   const navigate = useNavigate()
@@ -273,23 +273,25 @@ export default function AuthPage() {
   }
 
   return (
-    <div className="relative min-h-screen flex items-center justify-center p-4 sm:p-6 lg:p-10 overflow-hidden">
+    <div className="relative min-h-[100dvh] flex items-center justify-center p-3 sm:p-6 lg:p-10 overflow-x-clip">
       <PageBackdrop image="/images/bg-auth.png" />
 
       {/* Full-Card Frosted Glass Container */}
-      <div className="relative z-10 w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 rounded-[28px] overflow-hidden border border-white/15 bg-[#0D0F26]/45 backdrop-blur-2xl shadow-[0_24px_80px_rgba(3,5,20,0.75),inset_0_1px_0_rgba(255,255,255,0.16)]">
+      <div className="relative z-10 w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 rounded-2xl sm:rounded-[28px] overflow-hidden border border-white/15 bg-[#0D0F26]/45 backdrop-blur-2xl shadow-[0_24px_80px_rgba(3,5,20,0.75),inset_0_1px_0_rgba(255,255,255,0.16)]">
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-indigo-200/50 to-transparent z-20" />
 
-        {/* Left Hero Panel */}
-        <div className="lg:col-span-6 p-8 lg:p-11 bg-gradient-to-br from-indigo-500/[0.10] via-white/[0.02] to-violet-600/[0.08] border-b lg:border-b-0 lg:border-r border-white/10 flex flex-col justify-center relative overflow-hidden">
+        {/* Left Hero Panel (placed below auth form on mobile so Sign In is immediately above the fold) */}
+        <div className="order-2 lg:order-1 lg:col-span-6 p-6 sm:p-8 lg:p-11 bg-gradient-to-br from-indigo-500/[0.10] via-white/[0.02] to-violet-600/[0.08] border-t lg:border-t-0 lg:border-r border-white/10 flex flex-col justify-center relative overflow-hidden">
           <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none" />
           <div className="absolute -bottom-24 -left-16 w-64 h-64 rounded-full bg-violet-500/20 blur-3xl pointer-events-none" />
 
-          <div className="relative z-10 flex flex-col items-center text-center gap-6">
-            <SprintFlowLogo size="lg" />
+          <div className="relative z-10 flex flex-col items-center text-center gap-5 sm:gap-6">
+            <div className="hidden lg:block">
+              <SprintFlowLogo size="lg" />
+            </div>
 
-            <div className="max-w-md space-y-3">
-              <h1 className="text-3xl lg:text-[2.2rem] font-extrabold tracking-tight text-white leading-[1.15]">
+            <div className="max-w-md space-y-2.5 sm:space-y-3">
+              <h1 className="text-2xl sm:text-3xl lg:text-[2.2rem] font-extrabold tracking-tight text-white leading-[1.15]">
                 Turn conversations into{' '}
                 <span className="bg-gradient-to-r from-indigo-200 via-violet-200 to-sky-200 bg-clip-text text-transparent">
                   clear actions.
@@ -302,7 +304,7 @@ export default function AuthPage() {
             </div>
 
             {/* Rocket Illustration */}
-            <div className="w-full max-w-sm mt-1">
+            <div className="w-full max-w-xs sm:max-w-sm mt-1">
               <div className="rounded-2xl overflow-hidden border border-white/15 bg-[#080A1F]/75 shadow-[0_14px_45px_rgba(99,102,241,0.28)] ring-1 ring-inset ring-white/10">
                 <LoginRocketArt />
               </div>
@@ -311,10 +313,13 @@ export default function AuthPage() {
         </div>
 
         {/* Right Auth Panel */}
-        <div className="lg:col-span-6 p-8 lg:p-11 flex flex-col justify-center bg-[#090B20]/35">
+        <div className="order-1 lg:order-2 lg:col-span-6 p-5 sm:p-8 lg:p-11 flex flex-col justify-center bg-[#090B20]/35">
           <div className="w-full max-w-md mx-auto">
-            <div className="mb-7 text-center">
-              <h2 className="text-2xl lg:text-[1.7rem] font-bold tracking-tight text-white">
+            <div className="lg:hidden flex justify-center mb-5">
+              <SprintFlowLogo size="md" />
+            </div>
+            <div className="mb-5 sm:mb-7 text-center">
+              <h2 className="text-xl sm:text-2xl lg:text-[1.7rem] font-bold tracking-tight text-white">
                 {tab === 'signin'
                   ? 'Welcome back'
                   : tab === 'signup'
@@ -370,11 +375,11 @@ export default function AuthPage() {
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-3 gap-2 p-1.5 rounded-2xl bg-white/[0.05] border border-white/10 backdrop-blur-md mb-6 text-center">
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-2 p-1.5 rounded-2xl bg-white/[0.05] border border-white/10 backdrop-blur-md mb-6 text-center">
                 {[
-                  { id: 'email', label: '1. Email' },
-                  { id: 'code', label: '2. Code' },
-                  { id: 'password', label: '3. New Password' },
+                  { id: 'email', label: '1. Email', shortLabel: '1. Email' },
+                  { id: 'code', label: '2. Code', shortLabel: '2. Code' },
+                  { id: 'password', label: '3. New Password', shortLabel: '3. Reset' },
                 ].map((step) => {
                   const active = resetStep === step.id
                   const stepOrder = { email: 0, code: 1, password: 2 }
@@ -382,14 +387,15 @@ export default function AuthPage() {
                   return (
                     <div
                       key={step.id}
-                      className={`py-2 px-2 rounded-xl text-xs font-semibold transition ${active
+                      className={`py-2 px-1.5 sm:px-2 rounded-xl text-[11px] sm:text-xs font-semibold transition ${active
                         ? 'bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] text-white shadow-md shadow-indigo-500/25'
                         : done
                           ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/25'
                           : 'text-slate-400'
                         }`}
                     >
-                      {step.label}
+                      <span className="sm:hidden">{step.shortLabel}</span>
+                      <span className="hidden sm:inline">{step.label}</span>
                     </div>
                   )
                 })}
