@@ -16,11 +16,11 @@ Start-Process powershell -ArgumentList @(
     "Set-Location '$BackendDir'; & '$PythonExe' -m uvicorn main:app --reload --host 127.0.0.1 --port 8001"
 )
 
-Write-Host "Starting SprintFlow AI Frontend on http://127.0.0.1:5173 ..." -ForegroundColor Magenta
+Write-Host "Starting SprintFlow AI Frontend on http://localhost:5173 ..." -ForegroundColor Magenta
 Start-Process powershell -ArgumentList @(
     "-NoExit",
     "-Command",
     "Set-Location '$FrontendDir'; npm run dev"
 )
 
-Write-Host "Both servers launched! Open http://127.0.0.1:5173 in your browser." -ForegroundColor Green
+Write-Host "Both servers launched! Open http://localhost:5173 in your browser." -ForegroundColor Green

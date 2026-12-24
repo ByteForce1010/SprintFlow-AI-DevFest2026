@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import os
 import re
+import secrets
 import time
 import uuid
 from datetime import date, datetime, timedelta
@@ -14,11 +15,14 @@ from pathlib import Path
 from typing import Literal, Optional
 
 import mysql.connector
+import requests
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from google.auth.transport import requests as google_requests
+from google.oauth2 import id_token as google_id_token
 from pydantic import BaseModel, Field
 
 import ai_service
@@ -330,6 +334,12 @@ class LoginIn(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+class GoogleAuthIn(BaseModel):
+    credential: Optional[str] = Field(default=None, min_length=20, max_length=8192)
+    access_token: Optional[str] = Field(default=None, min_length=20, max_length=4096)
+    intent: Literal["signin", "signup"] = "signin"
+
+
 class ForgotPasswordRequestIn(BaseModel):
     email: str = Field(max_length=190)
 
@@ -489,6 +499,105 @@ def login(body: LoginIn, request: Request):
     execute("UPDATE users SET failed_login_attempts = 0, last_login_at = NOW() WHERE id = %s", (user["id"],))
     log_security(user["id"], "LOGIN_SUCCESS", client_ip(request), email)
     return auth_response(user["id"])
+
+
+def _verify_google_id_token(credential: str, client_id: str) -> dict:
+    try:
+        info = google_id_token.verify_oauth2_token(credential, google_requests.Request(), client_id)
+    except Exception as exc:
+        raise HTTPException(401, "Invalid or expired Google sign-in token. Please try again.") from exc
+    if info.get("iss") not in ("accounts.google.com", "https://accounts.google.com"):
+        raise HTTPException(401, "Invalid Google token issuer.")
+    email = (info.get("email") or "").strip().lower()
+    if info.get("email_verified") is not True or not EMAIL_RE.match(email):
+        raise HTTPException(401, "Google account email must be verified.")
+    return info
+
+
+def _verify_google_access_token(access_token: str, client_id: str) -> dict:
+    try:
+        ti = requests.get(
+            "https://oauth2.googleapis.com/tokeninfo",
+            params={"access_token": access_token},
+            timeout=10,
+        )
+    except Exception as exc:
+        raise HTTPException(502, "Could not reach Google to verify your sign-in token.") from exc
+    if ti.status_code != 200:
+        raise HTTPException(401, "Invalid or expired Google access token. Please try again.")
+    ti_data = ti.json()
+    aud = str(ti_data.get("aud") or ti_data.get("issued_to") or "")
+    azp = str(ti_data.get("azp") or "")
+    if client_id not in (aud, azp):
+        raise HTTPException(401, "Google access token was not issued for this application.")
+
+    try:
+        ui = requests.get(
+            "https://openidconnect.googleapis.com/v1/userinfo",
+            headers={"Authorization": f"Bearer {access_token}"},
+            timeout=10,
+        )
+    except Exception as exc:
+        raise HTTPException(502, "Could not retrieve your Google profile information.") from exc
+    if ui.status_code != 200:
+        raise HTTPException(401, "Could not verify Google account profile.")
+    info = ui.json()
+    email = (info.get("email") or "").strip().lower()
+    verified = info.get("email_verified") in (True, "true", "True")
+    if not verified or not EMAIL_RE.match(email):
+        raise HTTPException(401, "Google account email must be verified.")
+    return {
+        "email": email,
+        "email_verified": True,
+        "name": info.get("name"),
+        "sub": info.get("sub"),
+    }
+
+
+def _get_google_client_id() -> str:
+    client_id = (os.getenv("GOOGLE_CLIENT_ID") or "").strip()
+    if not client_id:
+        load_dotenv(dotenv_path=BASE_DIR / ".env", override=False)
+        client_id = (os.getenv("GOOGLE_CLIENT_ID") or "").strip()
+    return client_id
+
+
+@app.get("/auth/google/config")
+def google_auth_config():
+    client_id = _get_google_client_id()
+    return {"enabled": bool(client_id), "client_id": client_id}
+
+
+@app.post("/auth/google")
+def google_auth(body: GoogleAuthIn, request: Request):
+    client_id = _get_google_client_id()
+    if not client_id:
+        raise HTTPException(503, "Google Sign-In is not configured yet. Set GOOGLE_CLIENT_ID in backend/.env.")
+    if body.credential:
+        info = _verify_google_id_token(body.credential, client_id)
+    elif body.access_token:
+        info = _verify_google_access_token(body.access_token, client_id)
+    else:
+        raise HTTPException(422, "Missing Google credential or access token.")
+    email = info["email"].strip().lower()
+    full_name = (info.get("name") or email.split("@")[0]).strip()[:120] or "SprintFlow User"
+    google_sub = str(info.get("sub") or "")
+
+    user = fetch_one("SELECT id, is_active FROM users WHERE email = %s", (email,))
+    if user:
+        if not user["is_active"]:
+            raise HTTPException(403, "This account has been disabled")
+        execute("UPDATE users SET failed_login_attempts = 0, last_login_at = NOW() WHERE id = %s", (user["id"],))
+        log_security(user["id"], "GOOGLE_LOGIN_SUCCESS", client_ip(request), f"{email};intent={body.intent}")
+        return auth_response(user["id"])
+
+    user_id = execute(
+        """INSERT INTO users (full_name, email, password_hash, role, onboarding_step, last_login_at)
+           VALUES (%s, %s, %s, 'PENDING', 'SELECT_TYPE', NOW())""",
+        (full_name, email, hash_password(secrets.token_urlsafe(32))),
+    )
+    log_security(user_id, "GOOGLE_USER_REGISTERED", client_ip(request), f"{email};sub={google_sub[:40]}")
+    return auth_response(user_id)
 
 
 @app.get("/auth/me")

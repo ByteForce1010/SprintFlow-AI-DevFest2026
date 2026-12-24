@@ -16,6 +16,7 @@ import { apiRequest } from '../../api/client'
 import { getDestinationForUser, useAuth } from '../../context/AuthContext'
 import { PageBackdrop, SprintFlowLogo } from '../../components/UiPrimitives'
 import LoginRocketArt from '../../components/LoginRocketArt'
+import GoogleAuthButton from '../../components/GoogleAuthButton'
 
 const glassInputClass =
   'w-full rounded-xl bg-white/[0.06] border border-white/15 px-3.5 py-2.5 text-sm text-white placeholder-slate-400/80 outline-none backdrop-blur-md transition focus:bg-white/[0.10] focus:border-indigo-400/70 focus:ring-2 focus:ring-indigo-400/25'
@@ -102,6 +103,20 @@ export default function AuthPage() {
     } finally {
       setSubmitting(false)
     }
+  }
+
+  function handleGoogleSuccess(data) {
+    setError('')
+    setSuccessNotice('')
+    clearSessionNotice()
+    const user = applyAuthPayload(data)
+    navigate(getDestinationForUser(user), { replace: true })
+  }
+
+  function handleGoogleError(message) {
+    setSuccessNotice('')
+    clearSessionNotice()
+    setError(message || 'Google sign-in failed.')
   }
 
   function openForgotPassword() {
@@ -419,6 +434,21 @@ export default function AuthPage() {
                   {submitting ? 'Signing in...' : 'Sign In to Workspace'}
                   <ArrowRight className="w-4 h-4" />
                 </button>
+
+                <div className="flex items-center gap-3 pt-1">
+                  <div className="flex-1 h-px bg-white/10" />
+                  <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                    or continue with
+                  </span>
+                  <div className="flex-1 h-px bg-white/10" />
+                </div>
+
+                <GoogleAuthButton
+                  mode="signin"
+                  disabled={submitting}
+                  onSuccess={handleGoogleSuccess}
+                  onError={handleGoogleError}
+                />
               </form>
             ) : tab === 'signup' ? (
               <form onSubmit={handleSignUp} className="space-y-4">
@@ -496,6 +526,21 @@ export default function AuthPage() {
                   {submitting ? 'Creating account...' : 'Create Account & Continue'}
                   <ArrowRight className="w-4 h-4" />
                 </button>
+
+                <div className="flex items-center gap-3 pt-1">
+                  <div className="flex-1 h-px bg-white/10" />
+                  <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                    or sign up with
+                  </span>
+                  <div className="flex-1 h-px bg-white/10" />
+                </div>
+
+                <GoogleAuthButton
+                  mode="signup"
+                  disabled={submitting}
+                  onSuccess={handleGoogleSuccess}
+                  onError={handleGoogleError}
+                />
               </form>
             ) : (
               <div className="space-y-4">

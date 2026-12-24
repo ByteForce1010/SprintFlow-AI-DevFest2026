@@ -21,10 +21,10 @@ export default function SelectAccountType() {
       const payload =
         accountType === 'CLIENT'
           ? {
-              account_type: 'CLIENT',
-              company_name: companyName.trim() || undefined,
-              org_code: orgCode.trim().toUpperCase() || undefined,
-            }
+            account_type: 'CLIENT',
+            company_name: companyName.trim() || undefined,
+            org_code: orgCode.trim().toUpperCase() || undefined,
+          }
           : { account_type: 'ORGANIZATION' }
 
       const data = await apiRequest('/onboarding/account-type', {
@@ -101,11 +101,10 @@ export default function SelectAccountType() {
             {/* Organization Card */}
             <div
               onClick={() => setSelected('ORGANIZATION')}
-              className={`cursor-pointer rounded-2xl p-6 border backdrop-blur-xl transition-all flex flex-col justify-between ${
-                selected === 'ORGANIZATION'
+              className={`cursor-pointer rounded-2xl p-6 border backdrop-blur-xl transition-all flex flex-col justify-between ${selected === 'ORGANIZATION'
                   ? 'bg-indigo-500/15 border-indigo-400/70 shadow-glow'
                   : 'glass-subcard hover:border-indigo-400/40'
-              }`}
+                }`}
             >
               <div>
                 <div className="w-12 h-12 rounded-xl bg-indigo-500/20 border border-indigo-500/40 flex items-center justify-center mb-4">
@@ -135,11 +134,10 @@ export default function SelectAccountType() {
             {/* Client Card */}
             <div
               onClick={() => setSelected('CLIENT')}
-              className={`cursor-pointer rounded-2xl p-6 border backdrop-blur-xl transition-all flex flex-col justify-between ${
-                selected === 'CLIENT'
+              className={`cursor-pointer rounded-2xl p-6 border backdrop-blur-xl transition-all flex flex-col justify-between ${selected === 'CLIENT'
                   ? 'bg-emerald-500/15 border-emerald-400/70 shadow-[0_0_28px_rgba(16,185,129,0.2)]'
                   : 'glass-subcard hover:border-emerald-400/40'
-              }`}
+                }`}
             >
               <div>
                 <div className="w-12 h-12 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center mb-4">
@@ -154,7 +152,7 @@ export default function SelectAccountType() {
                 <div className="mt-4 space-y-3" onClick={(e) => e.stopPropagation()}>
                   <div>
                     <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
-                      Company Name (Optional)
+                      Company Name
                     </label>
                     <input
                       type="text"
@@ -169,7 +167,7 @@ export default function SelectAccountType() {
                   </div>
                   <div>
                     <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
-                      Agency Workspace Code (Optional)
+                      Agency Workspace Code
                     </label>
                     <input
                       type="text"

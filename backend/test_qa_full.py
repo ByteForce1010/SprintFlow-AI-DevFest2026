@@ -499,7 +499,54 @@ def run_e2e_qa() -> None:
             "confirm_password": "AnotherPass@2026",
         }).status_code == 400
 
-        print("  OK: seeded logins, prompt-injection HTTP 400 block, audit logs & forgot-password flow verified")
+        # Google Sign-Up + Onboarding + Sign-In E2E
+        r_gcfg = client.get("/auth/google/config")
+        assert r_gcfg.status_code == 200 and "enabled" in r_gcfg.json(), r_gcfg.text
+
+        g_email = f"google.{tag}@qa.lk"
+        mock_google_info = {
+            "email": g_email,
+            "email_verified": True,
+            "name": "QA Google User",
+            "sub": f"google-sub-{tag}",
+        }
+        with patch.dict(os.environ, {"GOOGLE_CLIENT_ID": "test-google-client-id.apps.googleusercontent.com"}):
+            with patch.object(main, "_verify_google_id_token", return_value=mock_google_info):
+                r_gsu = client.post("/auth/google", json={"credential": "x" * 32, "intent": "signup"})
+                assert r_gsu.status_code == 200, r_gsu.text
+                g_user = r_gsu.json()["user"]
+                g_tok = r_gsu.json()["access_token"]
+                g_uid = g_user["id"]
+                created_user_ids.append(g_uid)
+                assert g_user["role"] == "PENDING" and g_user["onboarding_step"] == "SELECT_TYPE"
+
+                r_gonb = client.post(
+                    "/onboarding/account-type",
+                    headers={"Authorization": f"Bearer {g_tok}"},
+                    json={"account_type": "CLIENT", "company_name": "QA Google Client"},
+                )
+                assert r_gonb.status_code == 200 and r_gonb.json()["user"]["role"] == "CLIENT"
+                assert r_gonb.json()["user"]["onboarding_step"] == "COMPLETED"
+
+                r_gsi = client.post("/auth/google", json={"credential": "x" * 32, "intent": "signin"})
+                assert r_gsi.status_code == 200, r_gsi.text
+                assert r_gsi.json()["user"]["id"] == g_uid and r_gsi.json()["user"]["role"] == "CLIENT"
+                assert r_gsi.json()["user"]["onboarding_step"] == "COMPLETED"
+
+            with patch.object(main, "_verify_google_access_token", return_value=mock_google_info):
+                r_gat = client.post("/auth/google", json={"access_token": "z" * 32, "intent": "signin"})
+                assert r_gat.status_code == 200, r_gat.text
+                assert r_gat.json()["user"]["id"] == g_uid
+
+            with patch.object(
+                main,
+                "_verify_google_id_token",
+                side_effect=main.HTTPException(401, "Invalid or expired Google sign-in token."),
+            ):
+                r_gbad = client.post("/auth/google", json={"credential": "y" * 32, "intent": "signin"})
+                assert r_gbad.status_code == 401, r_gbad.text
+
+        print("  OK: seeded logins, guardrails, forgot-password & Google OAuth flows verified")
     finally:
         for f in uploaded_files:
             try:

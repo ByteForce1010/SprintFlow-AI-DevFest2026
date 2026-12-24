@@ -194,3 +194,60 @@
 .sf-star-twinkle {
   animation: sf-star-twinkle 3.2s ease-in-out infinite;
 }
+
+/* Splash / initial launch screen animations */
+@keyframes sf-splash-reveal {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes sf-bar-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes sf-logo-aura {
+  0%, 100% {
+    opacity: 0.6;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes sf-bar-indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+.sf-splash-reveal {
+  animation: sf-splash-reveal 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.sf-bar-shimmer {
+  animation: sf-bar-shimmer 1.35s ease-in-out infinite;
+}
+
+.sf-logo-aura {
+  animation: sf-logo-aura 2.8s ease-in-out infinite;
+}
+
+.sf-bar-indeterminate {
+  animation: sf-bar-indeterminate 1.4s ease-in-out infinite;
+}

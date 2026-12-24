@@ -1,6 +1,7 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, getDestinationForUser, useAuth } from './context/AuthContext'
+import SplashLoader from './components/SplashLoader'
 import AuthPage from './pages/auth/AuthPage'
 import SelectAccountType from './pages/auth/SelectAccountType'
 import OrgRegistration from './pages/auth/OrgRegistration'
@@ -10,11 +11,7 @@ import DeveloperDashboard from './pages/DeveloperDashboard'
 import ClientDashboard from './pages/ClientDashboard'
 
 function FullscreenLoader() {
-  return (
-    <div className="min-h-screen flex items-center justify-center text-sm text-slate-300">
-      Loading SprintFlow AI...
-    </div>
-  )
+  return <SplashLoader indeterminate />
 }
 
 function GuestOnly({ children }) {
@@ -58,9 +55,13 @@ function RootRedirect() {
   return <Navigate to={getDestinationForUser(user)} replace />
 }
 
-export default function App() {
+function AppShell() {
+  const { loading } = useAuth()
+  const [splashDone, setSplashDone] = useState(false)
+
   return (
-    <AuthProvider>
+    <>
+      {!splashDone && <SplashLoader waitForReady={loading} onDone={() => setSplashDone(true)} />}
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<RootRedirect />} />
@@ -123,6 +124,14 @@ export default function App() {
           <Route path="*" element={<RootRedirect />} />
         </Routes>
       </BrowserRouter>
+    </>
+  )
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppShell />
     </AuthProvider>
   )
 }
