@@ -533,6 +533,10 @@ def run_e2e_qa() -> None:
                 assert r_gsi.json()["user"]["id"] == g_uid and r_gsi.json()["user"]["role"] == "CLIENT"
                 assert r_gsi.json()["user"]["onboarding_step"] == "COMPLETED"
 
+                r_gdup = client.post("/auth/google", json={"credential": "x" * 32, "intent": "signup"})
+                assert r_gdup.status_code == 409, r_gdup.text
+                assert r_gdup.json().get("code") == "ACCOUNT_EXISTS" and r_gdup.json().get("email") == g_email
+
             with patch.object(main, "_verify_google_access_token", return_value=mock_google_info):
                 r_gat = client.post("/auth/google", json={"access_token": "z" * 32, "intent": "signin"})
                 assert r_gat.status_code == 200, r_gat.text

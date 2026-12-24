@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -28,6 +28,16 @@ export default function AuthPage() {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [successNotice, setSuccessNotice] = useState('')
+  const redirectTimerRef = useRef(null)
+
+  const clearRedirectTimer = () => {
+    if (redirectTimerRef.current) {
+      window.clearTimeout(redirectTimerRef.current)
+      redirectTimerRef.current = null
+    }
+  }
+
+  useEffect(() => () => clearRedirectTimer(), [])
 
   const [loginForm, setLoginForm] = useState({ email: '', password: '' })
   const [signupForm, setSignupForm] = useState({
@@ -55,8 +65,24 @@ export default function AuthPage() {
     return () => clearTimeout(timer)
   }, [resendCooldown])
 
+  function handleExistingAccountRedirect(message, existingEmail) {
+    clearRedirectTimer()
+    setSuccessNotice('')
+    clearSessionNotice()
+    setError(`${message || 'An account with this email already exists.'} Redirecting to Sign In...`)
+    if (existingEmail) {
+      setLoginForm((prev) => ({ ...prev, email: existingEmail, password: '' }))
+    }
+    redirectTimerRef.current = window.setTimeout(() => {
+      redirectTimerRef.current = null
+      setTab('signin')
+      setError('This account is already registered. Please sign in below.')
+    }, 1800)
+  }
+
   async function handleSignIn(e) {
     e.preventDefault()
+    clearRedirectTimer()
     setError('')
     setSuccessNotice('')
     clearSessionNotice()
@@ -78,6 +104,7 @@ export default function AuthPage() {
 
   async function handleSignUp(e) {
     e.preventDefault()
+    clearRedirectTimer()
     setError('')
     setSuccessNotice('')
     clearSessionNotice()
@@ -99,13 +126,18 @@ export default function AuthPage() {
       const user = applyAuthPayload(data)
       navigate(getDestinationForUser(user), { replace: true })
     } catch (err) {
-      setError(err.message || 'Could not create account')
+      if (err?.status === 409 || err?.data?.code === 'ACCOUNT_EXISTS') {
+        handleExistingAccountRedirect(err.message, err?.data?.email || signupForm.email.trim())
+      } else {
+        setError(err.message || 'Could not create account')
+      }
     } finally {
       setSubmitting(false)
     }
   }
 
   function handleGoogleSuccess(data) {
+    clearRedirectTimer()
     setError('')
     setSuccessNotice('')
     clearSessionNotice()
@@ -113,9 +145,14 @@ export default function AuthPage() {
     navigate(getDestinationForUser(user), { replace: true })
   }
 
-  function handleGoogleError(message) {
+  function handleGoogleError(message, err) {
     setSuccessNotice('')
     clearSessionNotice()
+    if (tab === 'signup' && (err?.status === 409 || err?.data?.code === 'ACCOUNT_EXISTS')) {
+      handleExistingAccountRedirect(message, err?.data?.email)
+      return
+    }
+    clearRedirectTimer()
     setError(message || 'Google sign-in failed.')
   }
 
@@ -281,19 +318,19 @@ export default function AuthPage() {
                 {tab === 'signin'
                   ? 'Welcome back'
                   : tab === 'signup'
-                  ? 'Create your account'
-                  : 'Reset your password'}
+                    ? 'Create your account'
+                    : 'Reset your password'}
               </h2>
               <p className="text-sm text-slate-300/80 mt-1.5">
                 {tab === 'signin'
                   ? 'Sign in to open your SprintFlow AI workspace.'
                   : tab === 'signup'
-                  ? 'Guided 3-step setup for agencies, engineering teams, and clients.'
-                  : resetStep === 'email'
-                  ? 'Enter your account email to receive a 6-digit verification code.'
-                  : resetStep === 'code'
-                  ? 'Enter the 6-digit verification code sent to your email.'
-                  : 'Choose a strong new password for your SprintFlow AI account.'}
+                    ? 'New here? Sign up to unlock your workspace. It’s free and only takes a few seconds.'
+                    : resetStep === 'email'
+                      ? 'Enter your account email to receive a 6-digit verification code.'
+                      : resetStep === 'code'
+                        ? 'Enter the 6-digit verification code sent to your email.'
+                        : 'Choose a strong new password for your SprintFlow AI account.'}
               </p>
             </div>
 
@@ -302,32 +339,32 @@ export default function AuthPage() {
                 <button
                   type="button"
                   onClick={() => {
+                    clearRedirectTimer()
                     setTab('signin')
                     setError('')
                     setSuccessNotice('')
                     clearSessionNotice()
                   }}
-                  className={`flex-1 py-2.5 text-sm font-semibold rounded-xl transition ${
-                    tab === 'signin'
-                      ? 'bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] text-white shadow-lg shadow-indigo-500/30'
-                      : 'text-slate-300/80 hover:text-white'
-                  }`}
+                  className={`flex-1 py-2.5 text-sm font-semibold rounded-xl transition ${tab === 'signin'
+                    ? 'bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] text-white shadow-lg shadow-indigo-500/30'
+                    : 'text-slate-300/80 hover:text-white'
+                    }`}
                 >
                   Sign In
                 </button>
                 <button
                   type="button"
                   onClick={() => {
+                    clearRedirectTimer()
                     setTab('signup')
                     setError('')
                     setSuccessNotice('')
                     clearSessionNotice()
                   }}
-                  className={`flex-1 py-2.5 text-sm font-semibold rounded-xl transition ${
-                    tab === 'signup'
-                      ? 'bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] text-white shadow-lg shadow-indigo-500/30'
-                      : 'text-slate-300/80 hover:text-white'
-                  }`}
+                  className={`flex-1 py-2.5 text-sm font-semibold rounded-xl transition ${tab === 'signup'
+                    ? 'bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] text-white shadow-lg shadow-indigo-500/30'
+                    : 'text-slate-300/80 hover:text-white'
+                    }`}
                 >
                   Sign Up
                 </button>
@@ -345,13 +382,12 @@ export default function AuthPage() {
                   return (
                     <div
                       key={step.id}
-                      className={`py-2 px-2 rounded-xl text-xs font-semibold transition ${
-                        active
-                          ? 'bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] text-white shadow-md shadow-indigo-500/25'
-                          : done
+                      className={`py-2 px-2 rounded-xl text-xs font-semibold transition ${active
+                        ? 'bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] text-white shadow-md shadow-indigo-500/25'
+                        : done
                           ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/25'
                           : 'text-slate-400'
-                      }`}
+                        }`}
                     >
                       {step.label}
                     </div>
@@ -394,7 +430,7 @@ export default function AuthPage() {
                       required
                       value={loginForm.email}
                       onChange={(e) => setLoginForm({ ...loginForm, email: e.target.value })}
-                      placeholder="you@company.lk"
+                      placeholder="abc@gmail.com"
                       className={`${glassInputClass} pl-10`}
                     />
                   </div>
@@ -464,7 +500,7 @@ export default function AuthPage() {
                       minLength={2}
                       value={signupForm.full_name}
                       onChange={(e) => setSignupForm({ ...signupForm, full_name: e.target.value })}
-                      placeholder="Sahiru Sandeepa"
+                      placeholder="John Doe"
                       className={`${glassInputClass} pl-10`}
                     />
                   </div>
@@ -481,7 +517,7 @@ export default function AuthPage() {
                       required
                       value={signupForm.email}
                       onChange={(e) => setSignupForm({ ...signupForm, email: e.target.value })}
-                      placeholder="name@organization.lk"
+                      placeholder="abc@gmail.com"
                       className={`${glassInputClass} pl-10`}
                     />
                   </div>
@@ -498,7 +534,7 @@ export default function AuthPage() {
                       minLength={8}
                       value={signupForm.password}
                       onChange={(e) => setSignupForm({ ...signupForm, password: e.target.value })}
-                      placeholder="Min 8 chars"
+                      placeholder="Minimum 8 characters"
                       className={glassInputClass}
                     />
                   </div>
@@ -557,7 +593,7 @@ export default function AuthPage() {
                           required
                           value={resetForm.email}
                           onChange={(e) => setResetForm({ ...resetForm, email: e.target.value })}
-                          placeholder="you@company.lk"
+                          placeholder="abc@gmail.com"
                           className={`${glassInputClass} pl-10`}
                         />
                       </div>

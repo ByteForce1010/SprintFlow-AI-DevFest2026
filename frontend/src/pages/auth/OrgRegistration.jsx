@@ -153,7 +153,6 @@ export default function OrgRegistration() {
           <div className="text-center mb-6">
             <h1 className="text-2xl sm:text-3xl font-bold text-white">Organization Workspace Setup</h1>
             <p className="text-sm text-slate-400 mt-1.5">
-              Register a new agency/team workspace or join an existing one with an invite code.
             </p>
           </div>
 
@@ -164,11 +163,10 @@ export default function OrgRegistration() {
                 setMode('register')
                 setError('')
               }}
-              className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-semibold rounded-xl transition ${
-                mode === 'register'
+              className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-semibold rounded-xl transition ${mode === 'register'
                   ? 'bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] text-white shadow-lg shadow-indigo-500/25'
                   : 'text-slate-300/80 hover:text-white'
-              }`}
+                }`}
             >
               <Building2 className="w-4 h-4" />
               Register New Organization
@@ -179,11 +177,10 @@ export default function OrgRegistration() {
                 setMode('join')
                 setError('')
               }}
-              className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-semibold rounded-xl transition ${
-                mode === 'join'
+              className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-semibold rounded-xl transition ${mode === 'join'
                   ? 'bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] text-white shadow-lg shadow-indigo-500/25'
                   : 'text-slate-300/80 hover:text-white'
-              }`}
+                }`}
             >
               <KeyRound className="w-4 h-4" />
               Join Existing Workspace
@@ -234,9 +231,8 @@ export default function OrgRegistration() {
                     />
                     {codeStatus && (
                       <span
-                        className={`absolute right-2.5 top-2.5 inline-flex items-center gap-1 text-[11px] font-semibold ${
-                          codeStatus.available ? 'text-emerald-400' : 'text-rose-400'
-                        }`}
+                        className={`absolute right-2.5 top-2.5 inline-flex items-center gap-1 text-[11px] font-semibold ${codeStatus.available ? 'text-emerald-400' : 'text-rose-400'
+                          }`}
                       >
                         {codeStatus.available ? (
                           <>

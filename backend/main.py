@@ -476,7 +476,14 @@ def signup(body: SignupIn, request: Request):
     if body.password != body.confirm_password:
         raise HTTPException(422, "Passwords do not match")
     if fetch_one("SELECT id FROM users WHERE email = %s", (email,)):
-        raise HTTPException(409, "An account with this email already exists")
+        return JSONResponse(
+            {
+                "detail": "An account with this email already exists. Please sign in instead.",
+                "code": "ACCOUNT_EXISTS",
+                "email": email,
+            },
+            status_code=409,
+        )
     user_id = execute(
         "INSERT INTO users (full_name, email, password_hash, role, onboarding_step) VALUES (%s, %s, %s, 'PENDING', 'SELECT_TYPE')",
         (body.full_name.strip(), email, hash_password(body.password)),
@@ -585,6 +592,16 @@ def google_auth(body: GoogleAuthIn, request: Request):
 
     user = fetch_one("SELECT id, is_active FROM users WHERE email = %s", (email,))
     if user:
+        if body.intent == "signup":
+            log_security(user["id"], "GOOGLE_SIGNUP_DUPLICATE", client_ip(request), email)
+            return JSONResponse(
+                {
+                    "detail": "An account with this Google email already exists. Please sign in instead.",
+                    "code": "ACCOUNT_EXISTS",
+                    "email": email,
+                },
+                status_code=409,
+            )
         if not user["is_active"]:
             raise HTTPException(403, "This account has been disabled")
         execute("UPDATE users SET failed_login_attempts = 0, last_login_at = NOW() WHERE id = %s", (user["id"],))

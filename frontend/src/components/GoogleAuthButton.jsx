@@ -173,7 +173,7 @@ export default function GoogleAuthButton({ mode = 'signin', disabled = false, on
             })
             onSuccessRef.current?.(data)
           } catch (err) {
-            onErrorRef.current?.(err.message || 'Google authentication failed.')
+            onErrorRef.current?.(err.message || 'Google authentication failed.', err)
           } finally {
             setBusy(false)
           }
