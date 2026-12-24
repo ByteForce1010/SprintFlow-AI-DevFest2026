@@ -266,7 +266,7 @@ INSERT INTO organizations (id, name, org_code, address, city_country, phone, ind
 -- Password hashes: pbkdf2_sha256$<iterations>$<salt_hex>$<hash_hex>
 INSERT INTO users (id, organization_id, full_name, email, password_hash, role, onboarding_step, specialty, company_name, is_active, created_at) VALUES
 (1, 1, 'Sahiru Sandeepa',      'pm@hypecode.lk',     'pbkdf2_sha256$260000$6fbac2247b251e49f23609622045748a$fee70a730a823ca28738ac21712fd7ee0c93d80c7f0ce7c3d695093fd0f6ce26', 'PROJECT_MANAGER', 'COMPLETED', NULL,       'Hypecode Software Solutions', 1, NOW() - INTERVAL 30 DAY),
-(2, 1, 'Dinaya Fernando',    'dinaya@hypecode.lk', 'pbkdf2_sha256$260000$59b3f7633557acf5f0bda877555b0fd9$ee61ce6e68cf0e4eed6f42325d8af722632ed43f2d2a51bcb1c2ef3a9e5b4c15', 'DEVELOPER',       'COMPLETED', 'Frontend', 'Hypecode Software Solutions', 1, NOW() - INTERVAL 29 DAY),
+(2, 1, 'Dinaya Ranasinghe',    'dinaya@hypecode.lk', 'pbkdf2_sha256$260000$59b3f7633557acf5f0bda877555b0fd9$ee61ce6e68cf0e4eed6f42325d8af722632ed43f2d2a51bcb1c2ef3a9e5b4c15', 'DEVELOPER',       'COMPLETED', 'Frontend', 'Hypecode Software Solutions', 1, NOW() - INTERVAL 29 DAY),
 (3, 1, 'Kasun Jayawardena',  'kasun@hypecode.lk',  'pbkdf2_sha256$260000$59b3f7633557acf5f0bda877555b0fd9$ee61ce6e68cf0e4eed6f42325d8af722632ed43f2d2a51bcb1c2ef3a9e5b4c15', 'DEVELOPER',       'COMPLETED', 'Backend',  'Hypecode Software Solutions', 1, NOW() - INTERVAL 29 DAY),
 (4, 1, 'Nimal Wickramasinghe','nimal@lankamart.lk', 'pbkdf2_sha256$260000$98014df3c30365858349d629823e4769$bec758fe3e2dd3a0f8e4558bcb3d322e7a15a3c43de7965afb228e0e4c6b8f95', 'CLIENT',          'COMPLETED', NULL,       'LankaMart Retail',            1, NOW() - INTERVAL 28 DAY);
 
