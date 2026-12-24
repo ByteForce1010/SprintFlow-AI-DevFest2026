@@ -434,7 +434,7 @@ export default function AuthPage() {
                       minLength={2}
                       value={signupForm.full_name}
                       onChange={(e) => setSignupForm({ ...signupForm, full_name: e.target.value })}
-                      placeholder="Sahiru Perera"
+                      placeholder="Sahiru Sandeepa"
                       className={`${glassInputClass} pl-10`}
                     />
                   </div>
